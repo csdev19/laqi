@@ -1,4 +1,4 @@
-import { AbsoluteFill, Sequence, useCurrentFrame } from 'remotion'
+import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion'
 import { Background } from './parts'
 import { CLOSE_FRAMES, CloseScene } from './scenes/CloseScene'
 import { DIAGRAM_FRAMES, DiagramScene } from './scenes/DiagramScene'
@@ -7,9 +7,10 @@ import { TODO_FRAMES, TodoScene } from './scenes/TodoScene'
 import { sec } from './theme'
 import { useBrandFonts } from './useBrandFonts'
 
-// Scene starts: 0 s, 15 s, 27 s, 37 s. Each scene runs 15 frames past its
-// slot, which is the cross-fade into the next one.
-const T = { diagram: 0, terminal: sec(15), todo: sec(27), close: sec(37) }
+// Scene starts: 0 s, 15 s, 27.5 s, 37.5 s. They sit on bar starts of the music
+// (96 BPM, 2.5 s bars; see scripts/compose-music.py). Each scene runs 15 frames
+// past its slot, which is the cross-fade into the next one.
+const T = { diagram: 0, terminal: sec(15), todo: sec(27.5), close: sec(37.5) }
 export const INTRO_FRAMES = T.close + CLOSE_FRAMES
 
 function At({
@@ -37,6 +38,15 @@ export function LaqiIntro() {
   useBrandFonts()
   return (
     <AbsoluteFill>
+      <Audio
+        src={staticFile('audio/laqi-intro-music.mp3')}
+        volume={(f) =>
+          interpolate(f, [INTRO_FRAMES - 30, INTRO_FRAMES], [1, 0], {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          })
+        }
+      />
       <Background />
       <At from={T.diagram} duration={DIAGRAM_FRAMES}>
         {(f) => <DiagramScene frame={f} />}

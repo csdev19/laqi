@@ -1,7 +1,7 @@
 import { Caption, Fade, Window, typed } from '../parts'
 import { C, ease } from '../theme'
 
-export const TERMINAL_FRAMES = 375
+export const TERMINAL_FRAMES = 390
 
 const PROMPT = '> build the todo list against a mock API'
 

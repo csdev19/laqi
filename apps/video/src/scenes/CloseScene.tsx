@@ -1,7 +1,7 @@
 import { Caption, Fade, LogoMark, PartyCard } from '../parts'
 import { C, MONO, SERIF, ease, prog } from '../theme'
 
-export const CLOSE_FRAMES = 372
+export const CLOSE_FRAMES = 382
 
 // Beats, in frames local to this scene. Each one finishes before the next starts.
 const T = {
@@ -13,7 +13,7 @@ const T = {
   inactive: [186, 204], // f: laqi goes grey, then holds for ~1 s
   fade: [236, 254], // g: laqi fades out
   settle: [254, 272], // g: the elbow becomes a straight line
-  final: 290, // h
+  final: 300, // h
 } as const
 
 const OLD_URL = 'http://localhost:3000'
