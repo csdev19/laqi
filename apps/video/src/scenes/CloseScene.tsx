@@ -16,7 +16,7 @@ const T = {
   final: 300, // h
 } as const
 
-const OLD_URL = 'http://localhost:3000'
+const OLD_URL = 'http://localhost:8000'
 const NEW_URL = 'https://api.my-app.com'
 const CHAR_W = 31.2 // 52px JetBrains Mono
 

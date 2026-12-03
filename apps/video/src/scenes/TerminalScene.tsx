@@ -64,7 +64,7 @@ export function TerminalScene({ frame }: { frame: number }) {
           ))}
 
           <Line frame={frame} at={READY_AT}>
-            <span style={{ color: C.mint }}>✓ mock API live on http://localhost:3000</span>
+            <span style={{ color: C.mint }}>✓ mock API live on http://localhost:8000</span>
           </Line>
         </div>
       </Window>
