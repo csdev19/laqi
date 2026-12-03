@@ -58,7 +58,7 @@ export function TerminalScene({ frame }: { frame: number }) {
             <Line key={t.arg} frame={frame} at={t.at}>
               <span style={{ color: C.viol }}>●</span> <span style={{ color: C.viotx }}>laqi</span>
               <span style={{ color: C.dim2 }}> · </span>
-              <span style={{ color: C.fg }}>{t.name.padEnd(16)}</span>
+              <span style={{ color: C.fg, whiteSpace: 'pre' }}>{t.name.padEnd(16)}</span>
               <span style={{ color: C.palem }}>{t.arg}</span>
             </Line>
           ))}
