@@ -1,47 +1,110 @@
-import { Fade, LogoMark, PartyCard } from '../parts'
+import { Caption, Fade, LogoMark, PartyCard } from '../parts'
 import { C, MONO, SERIF, ease, prog } from '../theme'
 
-export const CLOSE_FRAMES = 90
+export const CLOSE_FRAMES = 372
+
+// Beats, in frames local to this scene. Each one finishes before the next starts.
+const T = {
+  caption: 24, // b
+  strike: [48, 62], // c: a line draws across the old URL
+  typeFrom: 70, // c: the new URL types in
+  retract: [108, 130], // d: the violet line erases back toward the frontend
+  route: [138, 180], // e: a green line goes around laqi to the real API
+  inactive: [186, 204], // f: laqi goes grey, then holds for ~1 s
+  fade: [236, 254], // g: laqi fades out
+  settle: [254, 272], // g: the elbow becomes a straight line
+  final: 290, // h
+} as const
+
+const OLD_URL = 'http://localhost:3000'
+const NEW_URL = 'https://api.my-app.com'
+const CHAR_W = 31.2 // 52px JetBrains Mono
+
+const ROW_Y = 490
+const MID_Y = ROW_Y + 84
+const FRONT_R = 560
+const LAQI_L = 730
+const REAL_L = 1360
+const BELOW_Y = ROW_Y + 168 + 90
 
 export function CloseScene({ frame }: { frame: number }) {
-  const swap = prog(frame, 16, 30)
-  const laqiGone = 1 - prog(frame, 22, 38)
-  const demo = 1 - prog(frame, 46, 56)
-  const final = ease({ frame, delay: 52 })
-  const url = swap < 0.5 ? 'http://localhost:3000' : 'https://api.my-app.com'
+  const strike = prog(frame, T.strike[0], T.strike[1])
+  const newChars = Math.max(0, Math.floor((frame - T.typeFrom) * 0.8))
+  const newUrl = NEW_URL.slice(0, newChars)
+  const retract = prog(frame, T.retract[0], T.retract[1])
+  const route = prog(frame, T.route[0], T.route[1])
+  const inactive = prog(frame, T.inactive[0], T.inactive[1])
+  const gone = prog(frame, T.fade[0], T.fade[1])
+  const settle = prog(frame, T.settle[0], T.settle[1])
+  const demoOut = prog(frame, T.final - 14, T.final - 2)
+  const final = ease({ frame, delay: T.final })
+  const urlLeft = 960 - ((8 + NEW_URL.length) * CHAR_W) / 2
+  const oldOpacity = frame < T.typeFrom ? 1 - 0.65 * prog(frame, T.strike[1], T.strike[1] + 8) : 0
+  const laqiOpacity = 1 - gone
 
   return (
     <Fade frame={frame} duration={CLOSE_FRAMES} fadeOut={false}>
-      <div style={{ opacity: demo }}>
+      <div style={{ opacity: 1 - demoOut }}>
         <div
           style={{
             position: 'absolute',
             top: 130,
-            left: 0,
-            right: 0,
-            textAlign: 'center',
+            left: urlLeft,
             fontFamily: MONO,
             fontSize: 52,
             fontWeight: 700,
+            whiteSpace: 'pre',
+            height: 70,
           }}
         >
           <span style={{ color: C.dim }}>API_URL=</span>
-          <span style={{ color: swap < 0.5 ? C.viotx : C.mint }}>{url}</span>
+          <span style={{ position: 'relative', opacity: oldOpacity, color: C.viotx }}>
+            {frame < T.typeFrom ? OLD_URL : ''}
+            <span
+              style={{
+                position: 'absolute',
+                left: -6,
+                top: 34,
+                height: 5,
+                width: (OLD_URL.length * CHAR_W + 12) * strike,
+                background: C.mag,
+              }}
+            />
+          </span>
+          <span style={{ color: C.mint }}>{newUrl}</span>
         </div>
 
         <svg width={1920} height={1080} style={{ position: 'absolute', inset: 0 }}>
-          {/* frontend -> laqi, violet, goes away with laqi */}
-          <path d="M560 574H730" stroke={C.viol} strokeWidth={4} fill="none" opacity={laqiGone} />
-          <path d="M1190 574H1360" stroke={C.viol} strokeWidth={4} fill="none" opacity={laqiGone} />
-          {/* frontend -> real API, green, stays */}
+          {/* a. frontend -> laqi, violet; d. retracts toward the frontend */}
           <path
-            d="M560 574H1360"
+            d={`M${FRONT_R} ${MID_Y}H${LAQI_L}`}
+            stroke={C.viol}
+            strokeWidth={4}
+            fill="none"
+            pathLength={1}
+            strokeDasharray={1}
+            strokeDashoffset={retract}
+            opacity={retract >= 1 ? 0 : 1}
+          />
+          {/* e. frontend -> real API, green, routed below laqi */}
+          <path
+            d={`M330 ${ROW_Y + 168}V${BELOW_Y}H1590V${ROW_Y + 168}`}
             stroke={C.mint}
             strokeWidth={4}
             fill="none"
-            strokeDasharray={800}
-            strokeDashoffset={800 * (1 - prog(frame, 20, 40))}
-            opacity={swap}
+            strokeLinejoin="round"
+            pathLength={1}
+            strokeDasharray={1}
+            strokeDashoffset={1 - route}
+            opacity={1 - settle}
+          />
+          {/* g. settled: a straight green line, once laqi is gone */}
+          <path
+            d={`M${FRONT_R} ${MID_Y}H${REAL_L}`}
+            stroke={C.mint}
+            strokeWidth={4}
+            fill="none"
+            opacity={settle}
           />
         </svg>
 
@@ -50,7 +113,7 @@ export function CloseScene({ frame }: { frame: number }) {
           label="frontend"
           title="My app"
           tone="mint"
-          style={{ left: 100, top: 490 }}
+          style={{ left: 100, top: ROW_Y }}
         />
         <PartyCard
           kind="laqi"
@@ -58,19 +121,29 @@ export function CloseScene({ frame }: { frame: number }) {
           title="Mock API"
           meta="temporary"
           tone="violet"
-          style={{
-            left: 730,
-            top: 490,
-            opacity: laqiGone,
-            transform: `scale(${0.9 + 0.1 * laqiGone})`,
-          }}
+          style={{ left: LAQI_L, top: ROW_Y, opacity: (1 - inactive) * laqiOpacity }}
+        />
+        <PartyCard
+          kind="laqi"
+          label="laqi"
+          title="Mock API"
+          meta="inactive"
+          tone="grey"
+          titleColor={C.dim}
+          style={{ left: LAQI_L, top: ROW_Y, opacity: inactive * laqiOpacity }}
         />
         <PartyCard
           kind="backend"
           label="real API"
           title="Contract implemented"
           tone="mint"
-          style={{ left: 1360, top: 490, opacity: Math.max(ease({ frame, delay: 0 }) * 0.5, swap) }}
+          style={{ left: REAL_L, top: ROW_Y, opacity: ease({ frame, delay: 4 }) }}
+        />
+        <Caption
+          text="Once the real API is ready, it's just a URL change."
+          frame={frame}
+          from={T.caption}
+          to={T.final - 30}
         />
       </div>
 

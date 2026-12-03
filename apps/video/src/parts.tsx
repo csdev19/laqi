@@ -83,7 +83,7 @@ type CardProps = {
   label: string
   title: string
   meta?: string
-  tone: 'mint' | 'violet'
+  tone: 'mint' | 'violet' | 'grey'
   metaColor?: string
   style?: CSSProperties
   titleColor?: string
@@ -101,7 +101,8 @@ export function PartyCard({
   titleColor,
 }: CardProps) {
   const violet = tone === 'violet'
-  const tint = violet ? C.viol : C.palem
+  const grey = tone === 'grey'
+  const tint = violet ? C.viol : grey ? C.dim2 : C.palem
   return (
     <div
       style={{
@@ -115,7 +116,11 @@ export function PartyCard({
         gap: 20,
         borderRadius: 24,
         background: violet ? alpha(C.vio, 0.1) : C.card,
-        border: violet ? `3px dashed ${C.viol}` : `3px solid ${alpha(C.mint, 0.4)}`,
+        border: violet
+          ? `3px dashed ${C.viol}`
+          : grey
+            ? `3px dashed ${C.dim2}`
+            : `3px solid ${alpha(C.mint, 0.4)}`,
         boxShadow: violet ? `0 0 60px ${alpha(C.vio, 0.35)}` : undefined,
         fontFamily: MONO,
         ...style,
@@ -128,7 +133,7 @@ export function PartyCard({
             fontSize: 22,
             letterSpacing: 3,
             textTransform: 'uppercase',
-            color: violet ? C.viotx : C.mint,
+            color: violet ? C.viotx : grey ? C.faint : C.mint,
           }}
         >
           {label}

@@ -156,8 +156,6 @@ export function TodoScene({ frame }: { frame: number }) {
         title={
           <span style={{ display: 'flex', alignItems: 'center', gap: 14, color: C.viotx }}>
             <Bolt size={22} /> laqi
-            <span style={{ flex: 1 }} />
-            <span style={{ color: C.fg }}>requests · {n}</span>
           </span>
         }
         style={{
@@ -170,58 +168,85 @@ export function TodoScene({ frame }: { frame: number }) {
           boxShadow: `0 0 60px ${alpha(C.vio, 0.3)}`,
         }}
       >
-        <div style={{ padding: '18px 0', fontSize: 27 }}>
-          {visibleRows.map((r) => {
-            const p = ease({ frame, delay: r.at })
-            const edited = r === ROWS[0]
-            const hl = edited ? flip : 0
-            const is500 = r.status >= 500
-            return (
-              <div
-                key={r.at}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 18,
-                  height: 72,
-                  padding: '0 28px',
-                  opacity: p,
-                  transform: `translateX(${(1 - p) * 40}px)`,
-                  background: hl
-                    ? alpha(C.mag, 0.2 + 0.12 * pulse * (frame < FLIP_AT + 40 ? 1 : 0))
-                    : 'transparent',
-                  borderLeft: `6px solid ${hl ? C.mag : 'transparent'}`,
-                  boxSizing: 'border-box',
-                }}
-              >
-                <span style={{ width: 110, color: METHOD_COLOR[r.method], fontWeight: 700 }}>
-                  {r.method}
-                </span>
-                <span style={{ flex: 1, color: C.fg }}>{r.path}</span>
-                <span style={{ color: is500 ? C.red : C.mint }}>
-                  {edited && flip > 0.5 ? (
-                    <>
-                      <span style={{ color: C.dim }}>200 → </span>
-                      <span style={{ color: C.magl, fontWeight: 700 }}>500</span>
-                    </>
-                  ) : (
-                    r.status
-                  )}
-                </span>
-              </div>
-            )
-          })}
+        <div style={{ padding: '24px 28px', fontSize: 27 }}>
+          <div
+            style={{ fontSize: 20, letterSpacing: 3, color: C.faint, textTransform: 'uppercase' }}
+          >
+            endpoint
+          </div>
           <div
             style={{
-              margin: '24px 28px 0',
-              fontSize: 22,
-              color: C.magtx,
-              opacity: flip,
-              borderTop: `2px solid ${C.line}`,
-              paddingTop: 20,
+              marginTop: 12,
+              borderRadius: 14,
+              boxSizing: 'border-box',
+              padding: '16px 22px',
+              background: flip
+                ? alpha(C.mag, 0.14 + 0.1 * pulse * (frame < FLIP_AT + 40 ? 1 : 0))
+                : C.panel2,
+              border: `2px solid ${flip ? C.mag : C.line2}`,
+              opacity: ease({ frame, delay: 20 }),
             }}
           >
-            ◀ response edited here
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+              <span style={{ width: 110, color: C.palem, fontWeight: 700 }}>GET</span>
+              <span style={{ flex: 1, color: C.fg }}>/todos</span>
+              <span>
+                {flip > 0.5 ? (
+                  <>
+                    <span style={{ color: C.dim }}>200 → </span>
+                    <span style={{ color: C.magl, fontWeight: 700 }}>500</span>
+                  </>
+                ) : (
+                  <span style={{ color: C.mint }}>200</span>
+                )}
+              </span>
+            </div>
+            <div style={{ marginTop: 10, fontSize: 22, color: C.magtx, opacity: flip, height: 28 }}>
+              ◀ response edited here
+            </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: 32,
+              paddingTop: 20,
+              borderTop: `2px solid ${C.line}`,
+              display: 'flex',
+              fontSize: 20,
+              letterSpacing: 3,
+              textTransform: 'uppercase',
+              color: C.faint,
+            }}
+          >
+            <span>
+              requests · <span style={{ color: C.fg }}>{n}</span>
+            </span>
+          </div>
+          <div style={{ marginTop: 6 }}>
+            {visibleRows.toReversed().map((r) => {
+              const p = ease({ frame, delay: r.at })
+              return (
+                <div
+                  key={r.at}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 18,
+                    height: 64,
+                    padding: '0 22px',
+                    opacity: p,
+                    borderBottom: `2px solid ${C.line}`,
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <span style={{ width: 110, color: METHOD_COLOR[r.method], fontWeight: 700 }}>
+                    {r.method}
+                  </span>
+                  <span style={{ flex: 1, color: C.fg }}>{r.path}</span>
+                  <span style={{ color: r.status >= 500 ? C.red : C.mint }}>{r.status}</span>
+                </div>
+              )
+            })}
           </div>
         </div>
       </Window>

@@ -1,5 +1,5 @@
 import { Caption, Fade, Window, typed } from '../parts'
-import { C, MONO, ease, prog } from '../theme'
+import { C, ease } from '../theme'
 
 export const TERMINAL_FRAMES = 375
 
@@ -68,21 +68,6 @@ export function TerminalScene({ frame }: { frame: number }) {
           </Line>
         </div>
       </Window>
-      <div
-        style={{
-          position: 'absolute',
-          left: 300,
-          top: 850,
-          width: 1320,
-          textAlign: 'right',
-          fontFamily: MONO,
-          fontSize: 22,
-          color: C.faint,
-          opacity: prog(frame, 120, 140),
-        }}
-      >
-        MCP tools: create_endpoint · generate_data · set_response · …
-      </div>
       <Caption text="Your agent builds the API it needs — over MCP." frame={frame} from={90} />
     </Fade>
   )

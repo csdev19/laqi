@@ -10,7 +10,7 @@ import { useBrandFonts } from './useBrandFonts'
 // Scene starts: 0 s, 15 s, 27 s, 37 s. Each scene runs 15 frames past its
 // slot, which is the cross-fade into the next one.
 const T = { diagram: 0, terminal: sec(15), todo: sec(27), close: sec(37) }
-export const INTRO_FRAMES = sec(40)
+export const INTRO_FRAMES = T.close + CLOSE_FRAMES
 
 function At({
   from,

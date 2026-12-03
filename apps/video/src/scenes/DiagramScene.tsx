@@ -247,7 +247,7 @@ export function DiagramScene({ frame }: { frame: number }) {
         kind="frontend"
         label="frontend"
         title={frontNow ? 'Builds today' : 'Ready to build'}
-        meta={frontNow ? '2–3 sprints ahead' : `waiting for the API${dots}`}
+        meta={frontNow ? 'starts now' : `waiting for the API${dots}`}
         metaColor={frontNow ? C.mint : C.dim}
         tone="mint"
         style={{ left: FRONT_X, top: rowY, opacity: ease({ frame, delay: 6 }) }}
