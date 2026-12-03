@@ -317,7 +317,7 @@ export function DiagramScene({ frame }: { frame: number }) {
         >
           <span
             style={{
-              background: '#3178c6',
+              background: C['ts-badge'],
               color: C.fg,
               fontWeight: 700,
               padding: '2px 10px',

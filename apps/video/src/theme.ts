@@ -26,6 +26,7 @@ export const C = {
   card: '#151320',
   win: '#0d0b13',
   winbar: '#100e17',
+  'ts-badge': '#3178c6',
 } as const
 
 export const MONO = '"JetBrains Mono", ui-monospace, monospace'
