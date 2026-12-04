@@ -13,3 +13,6 @@ dist
 # local scratch, never published
 workspace-temp/
 .DS_Store
+
+# rendered videos, regenerable from apps/video
+apps/video/out/
