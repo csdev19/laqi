@@ -5,7 +5,7 @@ description: What has shipped, what is in flight, and what comes next — the si
 
 # Roadmap
 
-**Last reviewed: 2026-10-07.** Statuses here are verified against merged
+**Last reviewed: 2026-12-04.** Statuses here are verified against merged
 PRs (`gh pr list --state all`), not against plan documents. Current release:
 `laqi` **2.1.0** (2026-10-06), laqi.dev site **0.3.0**.
 
@@ -40,19 +40,40 @@ PRs (`gh pr list --state all`), not against plan documents. Current release:
 | Hero demo: the example made ready to record, a stale override no longer blocks every flip, and the recording published on laqi.dev                        | PRs #71/#74, site 0.3.0  |
 | Data-type fidelity: numbers, dates and odd JSON values reach the client as written; integers > 2^53 are reported and files holding them refuse rewrites   | PR #73                   |
 
+### Shipped on `main`, not yet released
+
+Merged after 2.1.0; they ship with the next release (the release PR, #93, is open).
+
+| What                                                                 | Where it landed |
+| -------------------------------------------------------------------- | --------------- |
+| Generation answers as soon as the module loader has a verdict        | PR #92          |
+| A generated body whose evidence is missing or not its own is refused | PR #94          |
+| README and site docs match the CLI, MCP tools and control plane      | PR #95          |
+| Architecture page and ADR-0005 match the real package graph          | PR #96          |
+| Remotion intro video with a procedural soundtrack                    | PR #97          |
+| Pull requests reviewed by Wachiman in CI                             | PR #98          |
+
 ## In flight
 
-Three PRs are open, none merged:
+Open pull requests, none merged:
 
 - **#55 — package-manager toggle on laqi.dev** ([Plan 12](/plans/2026-09-02-12-package-manager-toggle/)).
 - **#56 — terminal request stream and the `o`/`s`/`c`/`q` keys** ([Plan 13](/plans/2026-09-02-13-terminal-request-stream/)).
-- **#66 — the editor's saved vs live response state.** Missed 2.1.0; targeted
-  at 2.1.1.
+- **#66 — the editor's saved vs live response state.** Missed 2.1.0.
+- **#78 — real MCP server version and in-range OpenAPI integers** (this page's follow-ups below).
+- **#79 — `firstName`/`lastName` generate given and family names.**
+- **#80 — de-flake `serve.test.ts` under parallel load.**
+- **#81 — panel deep-linking: the open endpoint gets a URL.**
+- **#82 — Plan 6 audit leftovers.**
+- **#93 — release 2.2.0 (release-please).**
+- **#99, #100, #101 — agent setup prompt, first-run papercuts, cloudflared offer for `--share`.**
+- **#91 — cross-cutting audit record.**
 
 Known follow-ups from the 2.1.0 release review (Linear NIW2-8): `laqi mcp`
-reports a hardcoded server version, OpenAPI `int64`/`int32` bounds can generate
-out-of-range integers, integers > 2^53 are reported but not served losslessly,
-and the install is ~92 MB.
+reports a hardcoded server version and OpenAPI `int64`/`int32` bounds can
+generate out-of-range integers (both fixed by #78 once it merges), integers
+
+> 2^53 are reported but not served losslessly, and the install is ~92 MB.
 
 ## Next — committed direction
 
