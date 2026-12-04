@@ -75,10 +75,22 @@ header.
    global) bounds the tunnel. There is no cap on concurrent upstream requests.
    Recommendation: do not add one until measured.
 5. **A bad `proxy` in `laqi.config.json`** is handled the way the rest of the
-   file is: a notice and defaults, so laqi starts with **no** proxy and
-   unmatched routes 404. That is the safe failure, but it can look like the
+   file is: `loadConfig` (`apps/cli/src/index.ts`) parses the merged file and
+   flags once, and any invalid field discards the whole result with a notice, so
+   laqi starts on defaults: **no** proxy (unmatched routes 404), and also the
+   default port, host and `cors`. A valid `--proxy` given next to an unrelated
+   config error is lost too. Task 5 changes `loadConfig` to deep-merge the
+   `proxy` object and to keep a valid `--proxy` flag when the file is invalid. That is the safe failure, but it can look like the
    proxy "stopped working". A bad `--proxy` flag is a fatal error instead (like
    `--port abc`). Is the asymmetry acceptable? Recommendation: yes.
+
+6. **CORS lists are fixed.** laqi's `cors()` allows and exposes a fixed set of
+   headers. A frontend that sends a custom request header (`X-Api-Version`) or
+   reads a custom response header from the real API will be blocked by the
+   browser even though the upstream allows it, because the upstream's
+   `Access-Control-*` headers are removed. Recommendation: document it now; make
+   the lists configurable (`cors.allowHeaders`, `cors.exposeHeaders`) when
+   someone hits it.
 
 ### Out of scope
 
@@ -320,6 +332,11 @@ in `beforeAll`; it records the request it received):
 - `proxy.headers` values have `${NAME}` references replaced from `process.env`
   at startup. A reference to an unset variable is a fatal error naming the
   variable.
+- `loadConfig` deep-merges `proxy` (the `--proxy` flag replaces only `target`) and,
+  when the file fails validation, still applies a valid `--proxy` flag to the
+  defaults. Tests: file `proxy.timeoutMs: 5000` plus `--proxy x` keeps 5000; an
+  invalid `cors` in the file plus `--proxy https://x` starts with the proxy and
+  the notice.
 - Credential rules for the local listener, applied only when `proxy.headers` is
   non-empty: refuse to start if `host` is not a loopback address (the existing
   `isLoopback` in `serve.ts`) or if `cors` is `"*"` (remedy: list the frontend's origins

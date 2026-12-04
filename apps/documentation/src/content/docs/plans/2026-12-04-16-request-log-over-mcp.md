@@ -61,9 +61,13 @@ transport, that is the moment to write an ADR.
 2. **DNS rebinding.** The control plane has no `Host` header check today. A
    web page could, through a rebinding attack, read `/__laqi/api/requests`
    and now that includes request bodies. The CORS rule only protects writes
-   (`control-plane-app.ts`, the `Origin` middleware). Recommendation: a
-   separate follow-up that adds a loopback-only `Host` allowlist to the whole
-   control plane. Not in this plan, because it changes every route's tests.
+   (`control-plane-app.ts`, the `Origin` middleware). This plan therefore puts a
+   loopback-only `Host` allowlist (`localhost`, `127.0.0.0/8`, `[::1]`, any
+   port) on the two new `/api/requests` routes, which it already touches and
+   tests. Recommendation: the same check for the rest of the control plane is a
+   separate follow-up, because it changes every route's tests. Until then, any
+   local process or local page on the loopback port can still read the log; the
+   docs say so.
 3. **`--host 0.0.0.0`.** The control plane is deliberately not mounted there
    (`serve.ts`, `isLoopback`). The tools will answer "the control plane is not
    available on this host setting" and nothing more. Is that enough?
@@ -123,20 +127,21 @@ type RequestLogEntry = {
   resolvedName?: string
   resolvedLayer?: string
   headers: Record<string, string> // allowlist only, see task 2
+  redacted?: string[] // key and parameter names that were masked, in the query or the body
   body?: {
-    text?: string // present for text types, after redaction
+    text?: string // JSON, +json and form bodies only, after redaction
     contentType?: string
     bytes: number // size on the wire when known
     truncated: boolean
-    redacted?: string[] // key names that were masked
   }
 }
 ```
 
 ## Tasks
 
-Each task is one implementer's unit. Tasks 1 to 3 are independent of each
-other; 4 needs 1 and 2; 5 needs 3; 6 needs everything.
+Each task is one implementer's unit. Task 1 and task 2 are independent; task 3
+needs 1 (it returns the log's types); task 4 needs 1 and 2; task 5 needs 3 and
+4 (it reads the discovery file task 4 creates); task 6 needs everything.
 
 ### Task 1 — `RequestLog` ring buffer in `@laqi/core`
 
@@ -199,6 +204,11 @@ runs in the same places `@laqi/core` already does). Tests pass.
   `cookie`, `x-api-key`, or anything not listed.
 - Body capture applies only to methods other than `GET`, `HEAD`, `OPTIONS`
   with a body:
+  - Timing: the read is raced against a 100 ms timer started when the handler
+    begins. If the timer wins (a client that announces a body and sends it
+    slowly or never), cancel the reader and record `{ bytes, truncated: true }`
+    with no `text`. The mock's response is delayed by at most those 100 ms, and
+    only for such a client; `emit` fires after the capture settles.
   - If `Content-Length` is present and above 16 KiB: do not read it; record
     `{ bytes, truncated: true }` with no `text`.
   - Otherwise read from `c.req.raw.clone()` through a stream reader, stop at
@@ -231,6 +241,8 @@ runs in the same places `@laqi/core` already does). Tests pass.
 - a 20 KiB body with `Content-Length` yields `truncated: true`, no `text`, and
   the stub's `c.req.raw.body` was never consumed;
 - a chunked body (no `Content-Length`) of 20 KiB is cut at 16 KiB;
+- a client that declares `Content-Length: 100`, sends 5 bytes and stalls gets
+  its mock response within about 150 ms and the entry has `truncated: true`;
 - `Authorization: Bearer abc` and `Cookie: a=b` never appear in `headers`;
 - multipart body: size recorded, no `text`;
 - a request with a body still gets the exact response it got before
@@ -256,10 +268,14 @@ extend `packages/server/src/control-plane-app.test.ts`.
   `limit=0`, `limit=500`, `since=-1`) are a `400` with the control plane's
   usual `{ error: 'laqi-control-plane', message }` shape.
 - `DELETE /api/requests` clears and returns `{ cleared: n }`.
+- Both routes answer `403` when the `Host` header is not a loopback name
+  (`localhost`, an address in `127.0.0.0/8`, `[::1]`; any port). This is
+  scoped to these two routes on purpose (see open question 2).
 - Both go through the existing cross-origin write guard (the `DELETE` is a
   write; a browser tab on another origin gets `403`).
 
-**Tests that prove it:** filter parameters reach the runtime; each invalid
+**Tests that prove it:** `GET /api/requests` with `Host: evil.example` is `403`
+and returns no entries; filter parameters reach the runtime; each invalid
 value gives `400` with a message naming the parameter; `DELETE` from
 `Origin: https://evil.example` gives `403` and does not clear; `DELETE`
 with no `Origin` clears.
@@ -289,17 +305,21 @@ and fails until it does; update the README in this task).
   `readRuntimeFile(root)`, `removeRuntimeFile(root)` for
   `.laqi/server.json`: `{ pid, url, startedAt, controlPlane }`, where `url` is
   `http://<loopbackHost>:<boundPort>` (the bound port, so `--port 0` works;
-  `<loopbackHost>` is `config.host` when it is a loopback address, with an IPv6
-  literal in brackets, for example `http://[::1]:8000`, and `127.0.0.1` for
-  `localhost`) and `controlPlane` is `isLoopback(config.host)`. Atomic write via
+  `<loopbackHost>` is `config.host` itself when it is a loopback address, with
+  an IPv6 literal in brackets, for example `http://[::1]:8000`, so the client
+  resolves it as the server did, including `localhost`) and `controlPlane` is `isLoopback(config.host)`. Atomic write via
   `writeFileAtomic`. `readRuntimeFile` returns `null` when the file is
-  missing, malformed, or its `pid` is not alive (`process.kill(pid, 0)`).
+  missing, malformed, or its `pid` is not alive (`process.kill(pid, 0)`), or
+  when `url` does not parse as `http:` with a loopback hostname and a numeric
+  port. A repository can contain a hand-written `.laqi/server.json`, and the
+  MCP process must never be made to fetch an arbitrary host.
 - `serve.ts` writes it after the listener is bound and removes it in the
   handle's `close()`. A crash leaves a stale file; the pid check covers it.
 
 **Tests that prove it:**
 
-- `runtime-file`: round trip; malformed JSON gives `null`; a dead pid gives
+- `runtime-file`: round trip; `url` values `http://evil.example:80`,
+  `https://127.0.0.1:1` and `http://127.0.0.1:abc` give `null`; malformed JSON gives `null`; a dead pid gives
   `null` (use a pid from a process that has exited);
 - `serve.test.ts`: start the server on port 0, call a mock, then
   `GET /__laqi/api/requests` returns it; save a mock file (reload) and the

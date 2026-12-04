@@ -69,7 +69,9 @@ its answer is returned.** It is off unless configured.
    local port has no bearer token, defaults to `cors: "*"`, and `--host
 0.0.0.0` binds it to the LAN. With `proxy.headers` set, laqi refuses to
    start if the host is not loopback, or if `cors` is `*`, and answers `403` to
-   a forwarded request whose `Origin` is not in the `cors` allowlist or whose
+   a forwarded request that carries an `Origin` not in the `cors` allowlist (a
+   request with no `Origin`, such as curl or a native app, passes this check) or
+   whose
    `Host` is not a loopback name or the configured host and port (the second
    check stops DNS rebinding, where a hostile page reaches `127.0.0.1` under
    its own name). Without
@@ -85,7 +87,8 @@ in the first place: a mock is a file you can read.
 
 **A fixed target is what keeps this from being an open proxy.** The visitor
 controls the path and nothing else. The URL is built by joining the target's
-origin to the request path as a string and then checked to still have the
+origin, its base path (a target of `https://api.example.com/v1` keeps `/v1`) and
+the request path as a string, and then checked to still have the
 target's origin, so `//evil.example/x` and `@evil.example` tricks stay on the
 configured host.
 
@@ -190,6 +193,12 @@ variables (`${NAME}`) instead.
   developer's browser can also make the machine call an upstream that is only
   reachable from it, when `cors` is `*`; the response stays unreadable to
   that page but the request is sent.
+- **A phone or other client behind `--share` cannot pass its own
+  `Authorization` to the upstream.** With a token, that header is laqi's
+  credential and is dropped. The workarounds are a fixed credential in
+  `proxy.headers` (with the exposure above), or a mock for the authenticated
+  route. Letting the tunnel token travel in a different header, so the caller's
+  `Authorization` could pass, is possible and is not decided here.
 - **Response bytes are not rewritten** beyond `Location`. Absolute URLs inside
   JSON bodies still point at the upstream, and cookies keep their `Domain`.
   Frontends that depend on either may need the upstream to be CORS-friendly or

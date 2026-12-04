@@ -146,15 +146,25 @@ implementer's unit.
 - `EndpointSchema` still rejects an endpoint whose `default` is undeclared
   (existing test, unchanged).
 
-**Acceptance.** `bun run check-types` is clean across the workspace; no
-existing schema test changes its assertions.
+**Acceptance.** `bun run check-types` is clean across the workspace. Two
+existing assertions change on purpose, in `packages/schema/src/state.test.ts`
+(`StateSchema.parse({})` and `DEFAULT_STATE` now include
+`collectionsResetToken: ''`), and every literal typed `LaqiState` gains the
+field: `packages/editor/src/App.tsx`, `packages/editor/src/resolve.test.ts`,
+`packages/editor/src/test-fixtures.ts`, `packages/server/src/mock-app.test.ts`,
+`packages/server/src/control-plane-app.test.ts` (find them with
+`bun run check-types`). No other assertion changes.
 
 ### Task 2 — Core: plan collections at load time
 
 **Files.** Create `packages/core/src/collections.ts` and
 `collections.test.ts`. Edit `packages/core/src/loader.ts` (carry `collection`
-onto `LoadedEndpoint`), `packages/core/src/route-table.ts` or the code that
-calls it, and `packages/core/src/index.ts`.
+onto `LoadedEndpoint`), `packages/core/src/route-table.ts`, `packages/core/src/index.ts`,
+and the two places that build the route table: `apps/cli/src/runtime.ts` (the
+server) and `packages/core/src/project.ts` (`Project.load`, used by MCP
+`list_endpoints`). Both run `planCollections` and report its errors, so an
+invalid collection is an error in the panel band, in `GET /api/status` and in
+MCP alike, never live in one and dead in another.
 
 **Behaviour.** `planCollections(endpoints)` returns
 `{ plans: CollectionPlan[]; errors: LoadError[]; unserved: Set<endpointId> }`.
@@ -255,7 +265,9 @@ endpoint.default`:
    - invalid write body (not a JSON object, malformed JSON, over 64 KiB): the
      endpoint's `validation-error` response if declared, otherwise
      `400 { error: 'laqi', message: 'the body must be a JSON object' }`; over
-     the size cap, `413`.
+     the size cap, `413`. The cap is enforced by a bounded read: check
+     `Content-Length` first, and read the stream with a counter that stops at 64
+     KiB, so an oversized or endless body is never buffered.
    - collection full: `507 { error: 'laqi', message: 'collection "todos" is full (1000 items)' }`.
 4. Set `X-Laqi-Collection: todos (4 items)` after the operation, or
    `todos (not found)` / `todos (rejected)`; expose it in the CORS
