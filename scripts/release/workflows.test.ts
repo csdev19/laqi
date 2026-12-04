@@ -56,10 +56,14 @@ describe('workflow secrets', () => {
   // while the secret existed the whole time: it lives in the `production`
   // environment, and a job sees an environment's secrets only when it
   // declares that environment. Nothing surfaces that but a failed run.
+  // A job that calls a reusable workflow (`uses:`) is exempt: GitHub rejects
+  // `environment` on such a job, so it can only forward repository secrets,
+  // and any environment belongs to the called workflow's own jobs.
   it('declares an environment in every job that reads one', () => {
     const offenders: string[] = []
     for (const [file, workflow] of workflows) {
       for (const [name, job] of Object.entries(workflow.jobs ?? {})) {
+        if (typeof job.uses === 'string') continue
         const secrets = secretsUsedBy(job).filter((s) => s !== 'GITHUB_TOKEN')
         if (secrets.length > 0 && job.environment === undefined) {
           offenders.push(`${file} → job "${name}" reads ${secrets.join(', ')} with no environment`)
