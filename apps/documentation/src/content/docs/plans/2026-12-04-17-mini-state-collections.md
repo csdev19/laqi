@@ -222,7 +222,7 @@ no Hono, no `node:fs`.
 **Tests that prove it** (all in `collection-store.test.ts`): each operation;
 ids never reused after delete; string-id seeds get UUIDs; client `id` on
 create is ignored; `maxItems` reached; `sync` keeps data on an identical seed
-and re-seeds on a changed one; `observeToken('a')` as the first call after construction with `'a'` does not
+and re-seeds on a changed one; `observeToken('')` never resets; `observeToken('a')` as the first call after construction with `'a'` does not
 reset, `observeToken('b')` resets once and `observeToken('b')` again does not,
 and going back to `'a'` resets again (a token is compared, not ordered); `dirty`
 is set by a write and cleared by a reset; mutating a returned item does not
@@ -313,6 +313,13 @@ no collection, the existing code path runs untouched.
   existing cross-origin write guard.
 - `PUT /api/state` builds `next` from the stored state (`{ ...stored, scenario, overrides }`),
   so `collectionsResetToken` is preserved instead of dropped.
+- `GET /api/collections` and `POST /api/collections/reset` call
+  `store.observeToken(getState().collectionsResetToken)` first, so the panel
+  never shows pre-reset data after an agent called `reset_state`.
+- `observeToken('')` is a no-op: an empty token means "no signal" (the state
+  file is missing, or `StateStore.read` fell back to the default because the
+  file was invalid). A corrupt file therefore cannot wipe a session. Any
+  non-empty token that differs from the last one seen resets.
 
 **Tests that prove it.**
 
@@ -321,7 +328,12 @@ no collection, the existing code path runs untouched.
   edit the seed array in the file and the collection is re-seeded;
 - `control-plane-app.test.ts`: summary shape; reset one and all; unknown name
   is `404`; cross-origin POST is `403`;
-- a test that `PUT /api/state` leaves a stored `collectionsResetToken: 5` at `5`;
+- a test that `PUT /api/state` leaves a stored `collectionsResetToken: 'abc'` at
+  `'abc'` (read the file back);
+- the summary is never stale: write a new token to the state file, call
+  `GET /api/collections`, and assert `dirty: false` and the seed counts;
+- an invalid or deleted `state.json` reads as token `''` and does **not**
+  re-seed (see `observeToken` below).
 - restart: build a second `startServer` in the same temp project and assert the
   collection is back at its seed.
 
@@ -337,7 +349,10 @@ no collection, the existing code path runs untouched.
 
 - `Project.resetState()` writes `{ scenario: null, overrides: {}, collectionsResetToken: <fresh random token> }`
   and returns `{ cleared }` only (the token is an internal signal and is not
-  reported to the agent). `cleared` keeps its meaning.
+  reported to the agent). `StateStore.write` swallows lock failures, so after
+  writing, `resetState` reads the state back and, if the token is not the one
+  it wrote, fails with "could not write .laqi/state.json; nothing was reset"
+  instead of reporting success. `cleared` keeps its meaning.
 - `Project.updateEndpoint(id, definition)` preserves the existing endpoint's
   `collection` when the incoming definition does not carry one. An explicit
   removal is possible through the MCP tool (below) or by editing the file,
@@ -361,7 +376,9 @@ no collection, the existing code path runs untouched.
 
 **Tests that prove it.**
 
-- `project.test.ts`: `resetState` writes a token different from the previous one on every call;
+- `project.test.ts`: `resetState` writes a token different from the previous one on every call, and
+  fails with that message when the write did not land (hold the state lock in the
+  test);
   `updateEndpoint` without `collection` keeps it; with `null` removes it;
   `createEndpoint` writes it to the file; `scaffoldResponses` on a collection
   endpoint keeps `collection` in the file (the test fails on the current code
@@ -394,12 +411,18 @@ plan (no new tools); `documented-tools.test.ts` passes without count changes.
   refreshes on) and, when the live response is the default, a one-line note:
   "Served from the collection. Other responses are canned."
 - "Reset all to default" (`resetAll` in `App.tsx`) additionally calls
-  `POST /api/collections/reset` after the state write.
+  `POST /api/collections/reset` after the state write. The button is drawn
+  only when `isDirty(state)` is true (`packages/editor/src/resolve.ts`), which
+  looks at the scenario and overrides alone, so after a session that only
+  POSTed items it would be hidden. The App shows it when `isDirty(state)` **or**
+  any collection in `GET /api/collections` has `dirty: true`; `isDirty` itself
+  is left as is.
 - No way to author `collection` in the panel in this plan; it is shown, kept
   and removable only by the agent or by hand.
 
 **Tests that prove it.** Component tests for the chip with and without a
-collection, and with and without `dirty`; `resetAll` calls both endpoints (mock the API module as the
+collection, and with and without `dirty`; the button is hidden with a clean state and clean collections, shown with a
+clean state and one dirty collection, and `resetAll` calls both endpoints (mock the API module as the
 existing App tests do); a collection endpoint's detail shows the "canned"
 note when `boom` is selected.
 

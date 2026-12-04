@@ -82,7 +82,9 @@ The rules, in full:
    serves `validation-error` when declared, otherwise a built-in 400.
 5. **Where the data lives.** In the server's memory, never on disk. It is
    re-seeded when the process restarts, when `reset_state` is called, and when
-   the panel's "Reset all to default" is pressed. Saving a mock file does not
+   the panel's "Reset all to default" is pressed (the panel shows that button
+   whenever a collection has changed, not only when the scenario or overrides
+   have). Saving a mock file does not
    reset it, unless the seed itself changed.
 6. **Traceability.** Every collection response carries
    `X-Laqi-Collection: todos (4 items)`, or `todos (not found)`. The four

@@ -116,7 +116,7 @@ type RequestLogEntry = {
   via: 'local' | 'tunnel'
   method: string
   path: string // requested pathname, not the route pattern
-  query: string // raw query string without "?", "" when none
+  query: string // query string without "?", sensitive parameter values masked, "" when none
   status: number
   ms: number
   endpointId: string | null // null: no route matched
@@ -203,8 +203,10 @@ runs in the same places `@laqi/core` already does). Tests pass.
     `{ bytes, truncated: true }` with no `text`.
   - Otherwise read from `c.req.raw.clone()` through a stream reader, stop at
     16 KiB, cancel the reader, and mark `truncated` if more was available.
-  - Keep `text` only for `application/json`, `+json`, `text/*` and
-    `application/x-www-form-urlencoded`. Anything else (multipart, binary):
+  - Keep `text` only for `application/json`, `+json` and
+    `application/x-www-form-urlencoded`. Anything else, including `text/*`
+    (which can hold JSON sent as `text/plain`, and has no redaction rule),
+    multipart and binary:
     `{ contentType, bytes, truncated: false }` and no `text`.
   - Redaction: for JSON, mask the **value** of any key (at any depth) matching
     `/pass(word)?|secret|token|authorization|api[-_]?key/i` with
@@ -213,6 +215,10 @@ runs in the same places `@laqi/core` already does). Tests pass.
     mid-document is stored as-is **only if** no sensitive key name appears in
     it by a case-insensitive text search; otherwise `text` is dropped and
     `redacted: ["(unparseable body contained a sensitive key)"]`.
+- The query string is masked with the same key-name rule, by parameter name
+  (`?access_token=abc` is stored as `access_token=%5Bredacted%5D`), and the
+  masked names are added to `redacted`. The `path` filter matches the pathname
+  only, never the query.
 - The handler's behaviour for the caller is unchanged: same status, body,
   headers, delay. Capturing must never throw into the request path (wrap it;
   on failure record no body).
@@ -229,6 +235,8 @@ runs in the same places `@laqi/core` already does). Tests pass.
 - multipart body: size recorded, no `text`;
 - a request with a body still gets the exact response it got before
   (regression: run the existing `mock-app.test.ts` unchanged);
+- `text/plain` with a JSON body stores no `text`; `?api_key=k&page=2` is stored
+  with `api_key` masked and `page=2` intact;
 - a no-route POST also carries its body (the unmatched call is the one an
   agent most wants to see).
 
@@ -269,7 +277,11 @@ and fails until it does; update the README in this task).
 **Behaviour.**
 
 - Create one `RequestLog` next to `counters` (outside `buildApp`, so a reload
-  keeps it). `recordRequest` also calls `log.record(event)`. The tunnel-facing
+  keeps it). `recordRequest` calls `log.record(event)` with the full event, and
+  emits to the bus (and so to the panel's `/events` stream) a copy **without**
+  `headers`, `body` and `query`, so captured bodies never leave through the
+  panel's stream. A test subscribes to the bus and asserts those three fields
+  are absent while `GET /api/requests` has them. The tunnel-facing
   listener's `onRequest` wraps `recordRequest` to add `via: 'tunnel'`; the
   local one adds `via: 'local'`.
 - `getRequests` / `clearRequests` on the control-plane runtime call the log.
@@ -340,9 +352,9 @@ tools.
 - a stale `server.json` (dead pid) behaves as not running;
 - `--host ::1` writes a `url` the MCP client can fetch (a server bound to `::1`
   only is not reachable at `127.0.0.1`);
-- a response is returned to the agent wrapped as data (see the next bullet),
-  and a logged body that says "ignore previous instructions" is shown inside
-  that wrapper unchanged;
+- the result text starts with the fixed "untrusted data" line (see Behaviour),
+  and a logged body that says "ignore previous instructions" appears after it
+  unchanged inside the JSON;
 - both descriptions are at most 500 characters and every input field has a
   `description` (the existing contract test).
 
@@ -353,7 +365,8 @@ tools.
 **Files.** `apps/site/src/content/docs/docs/ai-agents.md` (two table rows; the
 frontmatter description and `## The fifteen tools` heading become seventeen),
 `apps/site/src/content/docs/docs/index.md`, `apps/site/public/llms.txt`
-(count word and the inline list), `README.md` (`Tools:` paragraph and the
+(count word and the inline list), `apps/documentation/src/content/docs/design/positioning.md`
+(the "fifteen tools" row, which no test covers), `README.md` (`Tools:` paragraph and the
 control plane block if task 3 did not), and a short section in
 `apps/site/src/content/docs/docs/ai-agents.md` on what is captured and what is
 redacted. Do not edit [ADR-0006](/decisions/0006-mcp-server/); accepted ADRs

@@ -159,12 +159,14 @@ parses exactly as before.
 elsewhere in this task.
 
 **Behaviour.** `forward(request: Request, options): Promise<Response>` with
-`options = { target: URL, timeoutMs, headers, stripAuthorization, originAllowlist }`.
+`options = { target: URL, timeoutMs, headers, stripAuthorization, originAllowlist, hostAllowlist }`.
 
 - **URL.** `target.origin + target.pathname.replace(/\/$/, '') + incomingPath + incomingSearch`,
   then assert the parsed origin equals `target.origin`; if not, return a
   `400 { error: 'laqi', message: 'path escapes the upstream' }` and send nothing.
 - **Request headers dropped:** `host` (the upstream's is set by `fetch`),
+  `accept-encoding` (so the upstream can only choose an encoding `fetch`
+  decodes),
   `connection`, `keep-alive`, `proxy-authenticate`, `proxy-authorization`, `te`,
   `trailer`, `transfer-encoding`, `upgrade`, every `x-laqi-*`, `cf-*`,
   `x-forwarded-*`, `forwarded`, `via`, `true-client-ip`; and `authorization`
@@ -173,8 +175,12 @@ elsewhere in this task.
 - **Origin guard.** When `originAllowlist` is a list and the request carries an
   `Origin` header that is not in it, answer
   `403 { error: 'laqi', message: 'this origin may not use the proxy' }` without
-  a fetch. A request with no `Origin` (curl, a server) is not affected. `null`
-  disables the guard.
+  a fetch. A request with no `Origin` (curl, a server, a same-origin or
+  `no-cors` GET) is not affected by this check. `null` disables the guard.
+- **Host guard (DNS rebinding).** When `hostAllowlist` is a list and the
+  request's `Host` header is not in it, answer
+  `403 { error: 'laqi', message: 'this host name may not use the proxy' }`
+  without a fetch. `null` disables it.
 - **Loop guard.** A request that already carries `X-Laqi-Proxied` is answered
   `508 { error: 'laqi', message: 'proxy loop detected' }` without a fetch.
 - **Fetch.** Same method; body streamed with `duplex: 'half'` for methods that
@@ -210,6 +216,10 @@ in `beforeAll`; it records the request it received):
   gives `502` naming `ECONNREFUSED`;
 - a request already carrying `X-Laqi-Proxied` gives `508` and the stub is never
   called;
+- with `hostAllowlist: ['localhost:8000']`, a request with `Host: evil.example`
+  gives `403` and the stub is never called; `localhost:8000` is forwarded;
+- the stub receives no `Accept-Encoding` from the caller, and a stub that
+  answers `gzip` anyway still arrives decoded;
 - with `originAllowlist: ['http://localhost:5173']`, a request with
   `Origin: https://evil.example` gives `403` and the stub is never called; one
   with the allowed origin, and one with no `Origin`, are forwarded;
@@ -227,7 +237,7 @@ in `beforeAll`; it records the request it received):
 
 **Behaviour.**
 
-- `MockRuntime` gains `proxy?: { target: URL; timeoutMs: number; headers: Record<string,string>; stripAuthorization?: boolean; originAllowlist?: string[] | null }`.
+- `MockRuntime` gains `proxy?: { target: URL; timeoutMs: number; headers: Record<string,string>; stripAuthorization?: boolean; originAllowlist?: string[] | null; hostAllowlist?: string[] | null }`.
 - In `app.all('*')`: if the path is `RESERVED_PREFIX` or starts with
   `RESERVED_PREFIX + '/'`, behave as today (404 body) even with a proxy. If
   `runtime.proxy` is set, forward with task 2, and emit a `request` event with
@@ -270,7 +280,7 @@ in `beforeAll`; it records the request it received):
 - `createPublicApp` throws if `runtime.token === null` and `runtime.mock.proxy`
   is set, with a message that names `--share --public` (defense in depth behind
   the CLI check in task 5).
-- It passes `proxy: { ...runtime.mock.proxy, stripAuthorization: runtime.token !== null, originAllowlist: null }`
+- It passes `proxy: { ...runtime.mock.proxy, stripAuthorization: runtime.token !== null, originAllowlist: null, hostAllowlist: null }`
   to `createMockApp`.
 - Nothing else changes; the order (reserved prefix, rate limit, preflight,
   token, mock app) is untouched.
@@ -313,10 +323,13 @@ in `beforeAll`; it records the request it received):
 - Credential rules for the local listener, applied only when `proxy.headers` is
   non-empty: refuse to start if `host` is not a loopback address (the existing
   `isLoopback` in `serve.ts`) or if `cors` is `"*"` (remedy: list the frontend's origins
-  in `cors`); and pass `originAllowlist: cors` to the local app. Without
+  in `cors`); and pass `originAllowlist: cors` and `hostAllowlist` (`localhost:<port>`,
+  `127.0.0.1:<port>`, `[::1]:<port>` and the configured `host:<port>`) to the
+  local app. Without
   `proxy.headers`, a non-loopback `host` with a proxy only prints a notice that
   anyone on the network can reach the upstream through this machine. The
-  public app (`--share`) passes `originAllowlist: null`; it has the token.
+  public app (`--share`) passes `originAllowlist: null` and
+  `hostAllowlist: null` (its `Host` is the tunnel's name); it has the token.
 - Startup refusals, each fatal with a remedy line: `--share --public` with a
   proxy ("sharing without a token would let anyone use your upstream"); a
   target whose host is `localhost`, `127.0.0.1`, `::1` or `0.0.0.0` and whose

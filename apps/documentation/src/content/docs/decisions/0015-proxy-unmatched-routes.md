@@ -45,8 +45,9 @@ its answer is returned.** It is off unless configured.
    `OPTIONS` call meant for the upstream is not forwarded. The panel, the
    control plane and `/__laqi/*` are never forwarded. `X-Laqi-Response` and `X-Laqi-Scenario` are for laqi and
    are not sent upstream.
-3. **What laqi changes on the way.** The `Host` header becomes the upstream's.
-   Hop-by-hop headers and tunnel-added headers (`cf-*`, `x-forwarded-*`,
+3. **What laqi changes on the way.** The `Host` header becomes the upstream's,
+   and the caller's `Accept-Encoding` is dropped so the upstream cannot choose
+   an encoding the forwarder does not decode. Hop-by-hop headers and tunnel-added headers (`cf-*`, `x-forwarded-*`,
    `forwarded`) are dropped. Redirects are not followed, and a `Location` that
    points at the upstream is rewritten to point at laqi, so the browser keeps
    talking to laqi.
@@ -68,7 +69,10 @@ its answer is returned.** It is off unless configured.
    local port has no bearer token, defaults to `cors: "*"`, and `--host
 0.0.0.0` binds it to the LAN. With `proxy.headers` set, laqi refuses to
    start if the host is not loopback, or if `cors` is `*`, and answers `403` to
-   a forwarded request whose `Origin` is not in the `cors` allowlist. Without
+   a forwarded request whose `Origin` is not in the `cors` allowlist or whose
+   `Host` is not a loopback name or the configured host and port (the second
+   check stops DNS rebinding, where a hostile page reaches `127.0.0.1` under
+   its own name). Without
    `proxy.headers` laqi adds no credential, and a non-loopback host only prints
    a notice that anyone on the network can reach the upstream through this
    machine.
@@ -99,8 +103,11 @@ an injected credential, that would be a forged request to the real API signed
 with the developer's token, which is the same attack the control plane's
 cross-origin write guard exists to stop. So credentials require an origin
 allowlist and a loopback host, and requests from other origins are refused.
-The credential-free case is left open on purpose: laqi then forwards what the
-caller could send directly.
+Two gaps remain and are accepted. Browsers send no `Origin` on a cross-origin
+`no-cors` `GET` (an image or script tag), so such a request is forwarded with
+the credential; the page cannot read the answer, and a `GET` that changes
+state is the upstream's bug. The credential-free case is left open on purpose:
+laqi then forwards what the caller could send directly.
 
 **The shared tunnel's `Authorization` is not forwarded.** When a token is
 required, the caller's `Authorization: Bearer <laqi token>` is laqi's credential.
