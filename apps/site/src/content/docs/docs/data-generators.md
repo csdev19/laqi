@@ -17,20 +17,15 @@ not `"string"` and `0`:
 
 ```ts
 interface User {
-  id: number;
-  email: string;
-  createdAt: string;
-  priceCents: number;
+  id: number
+  email: string
+  createdAt: string
+  priceCents: number
 }
 ```
 
 ```json
-{
-  "id": 1,
-  "email": "dell.roberts@example.net",
-  "createdAt": "2026-08-24T09:12:00.000Z",
-  "priceCents": 741.32
-}
+{ "id": 1, "email": "dell.roberts@example.net", "createdAt": "2026-08-24T09:12:00.000Z", "priceCents": 741.32 }
 ```
 
 The same seed always produces the same output — pass `seed` to get
@@ -80,7 +75,7 @@ word.
 
 Field-name matching is word-aware, not a raw substring test — `candidate`
 does not match `date` (the letters are buried mid-word), and `userName`
-matches the person-name rule before the generic fallback because `name`
+matches the full-name rule before the generic fallback because `name`
 is a whole word inside it.
 
 Every other JSON type generates directly from its shape: `boolean`,
@@ -106,8 +101,8 @@ with Effect Schema, TypeScript with Zod.
 ```ts
 // TypeScript
 interface User {
-  id: number;
-  email: string;
+  id: number
+  email: string
 }
 ```
 
