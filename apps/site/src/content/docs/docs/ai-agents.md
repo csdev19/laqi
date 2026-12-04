@@ -52,8 +52,10 @@ tell you to.
    files at the root, in packages/mcp and in apps/cli. Report to me: any
    install scripts (preinstall, install, postinstall, prepare), any code that
    runs commands or evaluates code, any network calls and where they go, and
-   any dependency you cannot account for. Then wait for my answer before
-   step 2.
+   any dependency you cannot account for. Also download the published package
+   with `npm pack laqi --ignore-scripts` into a separate, empty folder and
+   check its package.json for install scripts, because `npx laqi` runs that
+   package, not the clone. Then wait for my answer before step 2.
 
 2. Only after I approve, add laqi's MCP server to this project's MCP config.
    In Claude Code, add this to `.mcp.json` at the project root, merged with
@@ -71,11 +73,13 @@ tell you to.
    }
 
    Then run `npx laqi init`. It creates a starter `laqi/` folder with an
-   example mock API. Start the mock server with `npx laqi`. It listens on
+   example mock API. Start the mock server with `npx laqi` in the background,
+   so it keeps running. It listens on
    http://127.0.0.1:8000, and its control panel is at
-   http://127.0.0.1:8000/__laqi. Do not pass `--share` unless I ask: it opens
-   a public URL to the mocks through cloudflared, the only option that
-   exposes them beyond this machine.
+   http://127.0.0.1:8000/__laqi. Do not pass `--share` or a non-loopback
+   `--host` unless I ask. `--share` opens a public URL to the mocks through
+   cloudflared, and `--host` with an address other than 127.0.0.1 makes them
+   reachable from your network.
 
 3. Delete the temporary clone, and confirm that you did.
 
