@@ -131,7 +131,7 @@ implementer's unit.
 
 - `EndpointSchema` gains `collection: z.string().regex(/^[a-z][a-z0-9-]*$/).optional()`
   (a lower-case name safe to print in a header and a message).
-- `StateSchema` gains `collectionsResetToken: z.string().min(1).max(64).default('')`;
+- `StateSchema` gains `collectionsResetToken: z.string().max(64).default('')`;
   `DEFAULT_STATE` includes `''`. An old `state.json` without it parses to `''`.
   A token is a random string (`crypto.randomUUID()`); it is compared for
   equality only, never ordered, so a deleted state file cannot make a reset
@@ -345,7 +345,8 @@ no collection, the existing code path runs untouched.
 - the summary is never stale: write a new token to the state file, call
   `GET /api/collections`, and assert `dirty: false` and the seed counts;
 - an invalid or deleted `state.json` reads as token `''` and does **not**
-  re-seed (see `observeToken` below).
+  re-seed (`observeToken('')` is a no-op, described in the server wiring task
+  above).
 - restart: build a second `startServer` in the same temp project and assert the
   collection is back at its seed.
 

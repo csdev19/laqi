@@ -200,8 +200,9 @@ elsewhere in this task.
   `AbortSignal.any([AbortSignal.timeout(timeoutMs), request.signal])`.
 - **Response.** Status and body streamed through. Drop `content-encoding`,
   `content-length`, `transfer-encoding`, `connection`, and every
-  `access-control-*`. If the status is 3xx and `Location` begins with the
-  target's origin, rewrite it to the incoming request's origin plus the rest of
+  `access-control-*`. If the status is 3xx and `Location` parses as an absolute URL whose origin
+  equals the target's origin (a string prefix check would also match
+  `https://api.example.com.evil.example`), rewrite it to the incoming request's origin plus the rest of
   the path (removing the target's base path). Add `X-Laqi-Proxied: <target host>`.
 - **Errors.** Timeout: `504 { error: 'laqi', message: 'the upstream did not answer within 30000 ms', upstream: '<host>' }`.
   Refused, DNS failure, TLS failure or reset: `502 { error: 'laqi', message: 'could not reach the upstream: <code>', upstream: '<host>' }`
@@ -223,7 +224,8 @@ in `beforeAll`; it records the request it received):
 - a gzip-compressed stub response arrives decoded, with no `content-encoding`
   or stale `content-length`, and the body parses;
 - a `302` with `Location: http://127.0.0.1:<stubport>/next` is returned as
-  `302` with `Location` on the incoming origin, not followed;
+  `302` with `Location` on the incoming origin, not followed; a relative `Location` is left as is, and
+  `Location: http://127.0.0.1:<stubport>.evil.example/x` is not rewritten;
 - stub sleeps past `timeoutMs: 100` gives `504` within 300 ms; a closed port
   gives `502` naming `ECONNREFUSED`;
 - a request already carrying `X-Laqi-Proxied` gives `508` and the stub is never
@@ -292,8 +294,9 @@ in `beforeAll`; it records the request it received):
 - `createPublicApp` throws if `runtime.token === null` and `runtime.mock.proxy`
   is set, with a message that names `--share --public` (defense in depth behind
   the CLI check in task 5).
-- It passes `proxy: { ...runtime.mock.proxy, stripAuthorization: runtime.token !== null, originAllowlist: null, hostAllowlist: null }`
-  to `createMockApp`.
+- When `runtime.mock.proxy` is set, it passes `proxy: { ...runtime.mock.proxy, stripAuthorization: runtime.token !== null, originAllowlist: null, hostAllowlist: null }`
+  to `createMockApp`; when it is not set, it passes no `proxy` at all (a spread
+  of `undefined` would otherwise build a proxy object and turn the feature on).
 - Nothing else changes; the order (reserved prefix, rate limit, preflight,
   token, mock app) is untouched.
 
