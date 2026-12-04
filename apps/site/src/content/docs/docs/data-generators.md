@@ -47,7 +47,9 @@ word.
 | contains `email`                                           | an email address                   |
 | exactly `username`                                         | a username                         |
 | exactly `filename`                                         | a filename with a `.txt` extension |
-| `name`, `firstName`, `lastName`, `fullName`, `displayName` | a person's full name               |
+| `name`, `fullName`, `displayName`                          | a person's full name               |
+| `firstName`, `givenName`, `forename`                       | a given name                       |
+| `lastName`, `surname`, `familyName`                        | a family name                      |
 | contains `phone`                                           | a phone number                     |
 | contains `avatar`, `image`, `photo`                        | an image URL                       |
 | contains `url`, `link`                                     | a URL                              |
