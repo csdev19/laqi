@@ -425,6 +425,15 @@ function reportFailure(failure: Failure): void {
   console.error(renderFailure(failure, outputLevel()))
 }
 
+/** The `init` command that fits what the user has: `--dir` for a custom
+ *  folder, `--force` when an empty folder already sits there. */
+function initRemedy(runtime: Runtime, config: LaqiConfig): string {
+  const parts = ['npx laqi init']
+  if (config.dir !== 'laqi') parts.push(`--dir ${config.dir}`)
+  if (runtime.source === 'dir' && existsSync(join(process.cwd(), config.dir))) parts.push('--force')
+  return parts.join(' ')
+}
+
 function reportFatal(failure: Omit<Failure, 'severity'>): void {
   reportFailure({ severity: 'fatal', ...failure })
 }
@@ -456,11 +465,7 @@ function report(
       // `init` refuses an existing folder without --force; one that defines
       // no endpoints has nothing to lose, so point straight at the command
       // that works.
-      remedy: [
-        runtime.source === 'dir' && existsSync(join(process.cwd(), config.dir))
-          ? 'npx laqi init --force'
-          : 'npx laqi init',
-      ],
+      remedy: [initRemedy(runtime, config)],
       outcome: 'nothing is being served · exit 2',
     })
     return 2
