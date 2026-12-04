@@ -72,8 +72,7 @@ Open pull requests, none merged:
 Known follow-ups from the 2.1.0 release review (Linear NIW2-8): `laqi mcp`
 reports a hardcoded server version and OpenAPI `int64`/`int32` bounds can
 generate out-of-range integers (both fixed by #78 once it merges), integers
-
-> 2^53 are reported but not served losslessly, and the install is ~92 MB.
+beyond 2^53 are reported but not served losslessly, and the install is ~92 MB.
 
 ## Next — committed direction
 
