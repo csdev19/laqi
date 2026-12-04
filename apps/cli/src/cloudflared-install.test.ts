@@ -1,6 +1,10 @@
+import { mkdtemp, readFile, readdir, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   cachedCloudflaredPath,
+  downloadBinary,
   installPlan,
   linuxDownloadUrl,
   offerInstall,
@@ -115,5 +119,43 @@ describe('offerInstall', () => {
     })
     expect(await offerInstall(d)).toEqual({ installed: false, reason: null })
     expect(d.ask).not.toHaveBeenCalled()
+  })
+})
+
+describe('downloadBinary', () => {
+  const elf = new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 1, 2, 3])
+  const respond = (body: Uint8Array | string, status = 200) =>
+    (async () => new Response(body, { status })) as unknown as typeof fetch
+
+  it('refuses a non-https URL before fetching', async () => {
+    const fetchImpl = vi.fn()
+    await expect(
+      downloadBinary('http://example.com/cf', '/nope', fetchImpl as unknown as typeof fetch),
+    ).rejects.toThrow('non-https')
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('writes an executable ELF file and leaves no .part behind', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'laqi-dl-'))
+    const dest = join(dir, 'bin', 'cloudflared')
+    await downloadBinary('https://x/cf', dest, respond(elf))
+    expect(new Uint8Array(await readFile(dest))).toEqual(elf)
+    expect((await stat(dest)).mode & 0o777).toBe(0o755)
+    expect(await readdir(join(dir, 'bin'))).toEqual(['cloudflared'])
+  })
+
+  it('rejects an error page and writes nothing', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'laqi-dl-'))
+    const dest = join(dir, 'cloudflared')
+    await expect(downloadBinary('https://x/cf', dest, respond('<html>404</html>'))).rejects.toThrow(
+      'not a Linux executable',
+    )
+    expect(await readdir(dir)).toEqual([])
+  })
+
+  it('reports an HTTP error status', async () => {
+    await expect(downloadBinary('https://x/cf', '/nope', respond('no', 404))).rejects.toThrow(
+      'HTTP 404',
+    )
   })
 })

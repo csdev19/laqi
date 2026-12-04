@@ -123,6 +123,7 @@ export async function offerInstall(deps: InstallDeps): Promise<InstallResult> {
         return { installed: false, reason: `${plan.display} exited with code ${code}` }
       return { installed: true, binary: 'cloudflared' }
     }
+    deps.write('Downloading...\n')
     await deps.download(plan.url, plan.dest)
     return { installed: true, binary: plan.dest }
   } catch (error) {
@@ -131,9 +132,23 @@ export async function offerInstall(deps: InstallDeps): Promise<InstallResult> {
 }
 
 /** Real download: temp file, ELF check, chmod 755, atomic rename. */
-export async function downloadBinary(url: string, dest: string): Promise<void> {
+export const DOWNLOAD_TIMEOUT_MS = 120_000
+
+/**
+ * Trust model, chosen on purpose: HTTPS to github.com is the root of trust,
+ * the same as the manual download the docs point to. The binary is the
+ * `latest` release and is not checksum-verified or re-verified after caching.
+ */
+export async function downloadBinary(
+  url: string,
+  dest: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
   if (!url.startsWith('https://')) throw new Error(`refusing a non-https download: ${url}`)
-  const response = await fetch(url, { redirect: 'follow' })
+  const response = await fetchImpl(url, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  })
   if (!response.ok) throw new Error(`download failed: HTTP ${response.status} for ${url}`)
   const bytes = new Uint8Array(await response.arrayBuffer())
   // A GitHub error page saved as an executable is worse than a failure.
@@ -178,7 +193,7 @@ export function terminalInstallDeps(): InstallDeps {
         child.on('error', reject)
         child.on('exit', (code) => resolve(code ?? 1))
       }),
-    download: downloadBinary,
+    download: (url, dest) => downloadBinary(url, dest),
   }
 }
 

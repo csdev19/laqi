@@ -295,3 +295,22 @@ describe('install flow', () => {
     await expect(provider.unavailable()).resolves.toBe(cloudflaredMissing('win32'))
   })
 })
+
+describe('install that this terminal cannot see yet', () => {
+  it('says to open a new terminal instead of repeating the install command', async () => {
+    const provider = createCloudflaredProvider({
+      spawner: (command, args) => {
+        const child = new FakeChild()
+        if (args[0] === '--version') setImmediate(() => child.emit('error', new Error('ENOENT')))
+        void command
+        return child as unknown as ChildProcess
+      },
+      installer: async () => ({ installed: true, binary: 'cloudflared' }),
+      platform: 'win32',
+      cachedBinary: null,
+    })
+    const message = await provider.unavailable()
+    expect(message).toContain('Open a new terminal')
+    expect(message).not.toContain('winget')
+  })
+})

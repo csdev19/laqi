@@ -50,6 +50,14 @@ export function cloudflaredMissing(
   ].join('\n')
 }
 
+/** The install worked but this process cannot see it yet (PATH is read at launch). */
+export function cloudflaredInstalledNotOnPath(): string {
+  return [
+    'cloudflared was installed, but this terminal cannot find it yet.',
+    'Open a new terminal and run laqi --share again.',
+  ].join('\n')
+}
+
 /** How long to wait for the URL before giving up. */
 export const URL_TIMEOUT_MS = 30_000
 
@@ -107,7 +115,7 @@ export function createCloudflaredProvider(
             binary = result.binary
             return null
           }
-          reason = 'cloudflared is still not runnable; open a new terminal and retry'
+          return cloudflaredInstalledNotOnPath()
         } else {
           reason = result.reason
         }
