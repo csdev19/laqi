@@ -81,6 +81,22 @@ describe('printTypes', () => {
       ).rejects.toThrow(/printed no declaration for Todos/)
     }, 30_000)
 
+    it('still prints an array of objects at the root', async () => {
+      const shape: Shape = {
+        kind: 'array',
+        items: {
+          kind: 'object',
+          fields: [
+            { name: 'id', shape: primitive('integer'), optional: false },
+            { name: 'name', shape: primitive('string'), optional: false },
+          ],
+        },
+      }
+      const { code } = await printTypes(shape, { typeName: 'Users' })
+      expect(code).toContain('id')
+      expect(code).toContain('name')
+    }, 30_000)
+
     it('still prints an empty array nested inside an object', async () => {
       const shape: Shape = {
         kind: 'object',
