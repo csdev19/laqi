@@ -17,15 +17,20 @@ not `"string"` and `0`:
 
 ```ts
 interface User {
-  id: number
-  email: string
-  createdAt: string
-  priceCents: number
+  id: number;
+  email: string;
+  createdAt: string;
+  priceCents: number;
 }
 ```
 
 ```json
-{ "id": 1, "email": "dell.roberts@example.net", "createdAt": "2026-08-24T09:12:00.000Z", "priceCents": 741.32 }
+{
+  "id": 1,
+  "email": "dell.roberts@example.net",
+  "createdAt": "2026-08-24T09:12:00.000Z",
+  "priceCents": 741.32
+}
 ```
 
 The same seed always produces the same output — pass `seed` to get
@@ -41,26 +46,26 @@ word.
 
 **String fields:**
 
-| Field name pattern                                         | Produces                           |
-| ---------------------------------------------------------- | ---------------------------------- |
-| ends in `_at`/`At`, or contains `date`/`time`              | a recent ISO date                  |
-| contains `email`                                           | an email address                   |
-| exactly `username`                                         | a username                         |
-| exactly `filename`                                         | a filename with a `.txt` extension |
-| `name`, `fullName`, `displayName`                          | a person's full name               |
-| `firstName`, `givenName`, `forename`                       | a given name                       |
-| `lastName`, `surname`, `familyName`                        | a family name                      |
-| contains `phone`                                           | a phone number                     |
-| contains `avatar`, `image`, `photo`                        | an image URL                       |
-| contains `url`, `link`                                     | a URL                              |
-| contains `city`                                            | a city name                        |
-| contains `street`, `address`                               | a street address                   |
-| contains `country`                                         | a country name                     |
-| contains `zip`, `postal`                                   | a zip code                         |
-| contains `uuid`, `guid`                                    | a UUID                             |
-| contains `description`, `bio`, `summary`                   | a sentence                         |
-| contains `title`                                           | three lorem-ipsum words            |
-| anything else                                              | two lorem-ipsum words              |
+| Field name pattern                            | Produces                           |
+| --------------------------------------------- | ---------------------------------- |
+| ends in `_at`/`At`, or contains `date`/`time` | a recent ISO date                  |
+| contains `email`                              | an email address                   |
+| exactly `username`                            | a username                         |
+| exactly `filename`                            | a filename with a `.txt` extension |
+| `name`, `fullName`, `displayName`             | a person's full name               |
+| `firstName`, `givenName`, `forename`          | a given name                       |
+| `lastName`, `surname`, `familyName`           | a family name                      |
+| contains `phone`                              | a phone number                     |
+| contains `avatar`, `image`, `photo`           | an image URL                       |
+| contains `url`, `link`                        | a URL                              |
+| contains `city`                               | a city name                        |
+| contains `street`, `address`                  | a street address                   |
+| contains `country`                            | a country name                     |
+| contains `zip`, `postal`                      | a zip code                         |
+| contains `uuid`, `guid`                       | a UUID                             |
+| contains `description`, `bio`, `summary`      | a sentence                         |
+| contains `title`                              | three lorem-ipsum words            |
+| anything else                                 | two lorem-ipsum words              |
 
 **Number and integer fields:**
 
@@ -101,8 +106,8 @@ with Effect Schema, TypeScript with Zod.
 ```ts
 // TypeScript
 interface User {
-  id: number
-  email: string
+  id: number;
+  email: string;
 }
 ```
 
