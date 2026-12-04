@@ -291,6 +291,58 @@ The rest of what shared mode turns on:
   --share-port <n>     local port the tunnel points at (default: port + 1)
 ```
 
+## Set up with a coding agent
+
+Paste this prompt into your coding agent from the project you want to mock.
+It makes the agent review laqi's source before it adds anything to your
+project, and it stops for your approval after that review.
+
+```text
+Set up laqi in this project. laqi is a local mock API server for frontend
+work, published on npm as `laqi`. Do the steps in order, and stop where I
+tell you to.
+
+1. Review before adding anything. Clone https://github.com/csdev19/laqi into
+   a new temporary folder outside this project. Do not install or run
+   anything from the clone. Read packages/mcp, apps/cli, and the package.json
+   files at the root, in packages/mcp and in apps/cli. Report to me: any
+   install scripts (preinstall, install, postinstall, prepare), any code that
+   runs commands or evaluates code, any network calls and where they go, and
+   any dependency you cannot account for. Also download the published package
+   with `npm pack laqi --ignore-scripts` into a separate, empty folder and
+   check its package.json for install scripts, because `npx laqi` runs that
+   package, not the clone. Then wait for my answer before step 2.
+
+2. Only after I approve, add laqi's MCP server to this project's MCP config.
+   In Claude Code, add this to `.mcp.json` at the project root, merged with
+   any existing `mcpServers` entries, and replace `<your-project>` with the
+   absolute path of this project:
+
+   {
+     "mcpServers": {
+       "laqi": {
+         "command": "npx",
+         "args": ["laqi", "mcp"],
+         "cwd": "<your-project>"
+       }
+     }
+   }
+
+   Then run `npx laqi init`. It creates a starter `laqi/` folder with an
+   example mock API. Start the mock server with `npx laqi` in the background,
+   so it keeps running. It listens on
+   http://127.0.0.1:8000, and its control panel is at
+   http://127.0.0.1:8000/__laqi. Do not pass `--share` or a non-loopback
+   `--host` unless I ask. `--share` opens a public URL to the mocks through
+   cloudflared, and `--host` with an address other than 127.0.0.1 makes them
+   reachable from your network.
+
+3. Delete the temporary clone, and confirm that you did.
+
+Then tell me which laqi MCP tools you can now see, and every file you changed
+in this project.
+```
+
 ## Using it from a coding agent (MCP)
 
 `laqi mcp` runs an MCP server over stdio, so an agent building a screen can
