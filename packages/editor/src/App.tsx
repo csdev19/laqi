@@ -363,7 +363,7 @@ export function App() {
       if (event.key === 'Escape') {
         if (paletteOpen) setPaletteOpen(false)
         else if (creating) setCreating(false)
-        else if (detailOpen || detailId) setDetailId(null)
+        else if (detailId) setDetailId(null)
         return
       }
 
