@@ -158,6 +158,16 @@ describe('laqi start — alias for the default serve mode', () => {
     expect(stdout).toContain(`http://127.0.0.1:${port}`)
   })
 
+  it('an empty folder exits 2 and points at `npx laqi init` as the next step', async () => {
+    root = mkdtempSync(join(tmpdir(), 'laqi-empty-'))
+    const { stderr, exitCode } = await runToExit([], root)
+
+    expect(exitCode).toBe(2)
+    expect(stderr).toContain('has nothing to serve')
+    expect(stderr).toContain('npx laqi init')
+    expect(stderr).toContain('nothing is being served')
+  })
+
   it('an unknown command still fails with exit 5, and start is not one of them', async () => {
     root = makeMockRoot()
     const { stderr, exitCode } = await runToExit(['bogus'], root)

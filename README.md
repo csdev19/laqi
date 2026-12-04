@@ -52,6 +52,14 @@ Starting a project from nothing? `npx laqi init` scaffolds `./laqi/` with an
 example mock API and scenarios first (`npx laqi init --help` lists the
 options, including `--from openapi`).
 
+`init` creates `POST /auth/login`, `GET /todos`, `POST /todos` and
+`GET /todos/:id`, so right after `npx laqi` these answer:
+
+```
+curl http://127.0.0.1:8000/todos
+curl http://127.0.0.1:8000/todos/1
+```
+
 To run the working tree instead of the published version — which is what you
 want while developing laqi itself — build it from this repo and use the
 binary it produces:

@@ -453,6 +453,7 @@ function report(
     reportFatal({
       headline: `${where} has nothing to serve`,
       cause: 'No mock folder was found, or it exists but defines no endpoints.',
+      remedy: ['npx laqi init'],
       outcome: 'nothing is being served · exit 2',
     })
     return 2
