@@ -259,6 +259,16 @@ describe('serving a response', () => {
     expect(screen.queryByRole('button', { name: 'Save as schema' })).toBeNull()
   })
 
+  it('keeps a model draft when the open response is clicked again', async () => {
+    renderDetail(endpoint())
+    fireEvent.click(screen.getByRole('button', { name: /build model/i }))
+    await waitFor(() => expect(screen.getByLabelText('model')).toBeTruthy())
+
+    fireEvent.click(screen.getByRole('button', { name: 'ok, live via default' }))
+
+    expect(screen.getByLabelText('model')).toBeTruthy()
+  })
+
   it('ignores a late model draft after the selected response changes', async () => {
     let resolveDraft: (value: { source: string; typeName: string }) => void
     draftModel.mockReturnValueOnce(

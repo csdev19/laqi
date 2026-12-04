@@ -140,6 +140,9 @@ export function EndpointDetail(props: {
   const live = liveResponse({ endpoint, state, scenarios })
 
   const selectResponse = (name: string) => {
+    // Clicking the response that is already open changes nothing, so it must
+    // not throw away a model draft being edited.
+    if (name === selected) return
     selectionEpochRef.current += 1
     setDraftModel(null)
     setSelected(name)
