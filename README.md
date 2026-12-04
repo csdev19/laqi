@@ -53,7 +53,7 @@ example mock API and scenarios first (`npx laqi init --help` lists the
 options, including `--from openapi`).
 
 `init` creates `POST /auth/login`, `GET /todos`, `POST /todos` and
-`GET /todos/:id`, so right after `npx laqi` these answer:
+`GET /todos/:id`, so after `npx laqi init` and then `npx laqi` these answer:
 
 ```
 curl http://127.0.0.1:8000/todos

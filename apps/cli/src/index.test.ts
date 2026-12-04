@@ -6,7 +6,7 @@
 // itself, to prove `laqi start` and bare `laqi` really do dispatch the same
 // way an invoker on the command line would see.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -166,6 +166,15 @@ describe('laqi start — alias for the default serve mode', () => {
     expect(stderr).toContain('has nothing to serve')
     expect(stderr).toContain('npx laqi init')
     expect(stderr).toContain('nothing is being served')
+  })
+
+  it('an existing empty laqi/ folder gets `init --force`, which init needs to write into it', async () => {
+    root = mkdtempSync(join(tmpdir(), 'laqi-empty-'))
+    mkdirSync(join(root, 'laqi'))
+    const { stderr, exitCode } = await runToExit([], root)
+
+    expect(exitCode).toBe(2)
+    expect(stderr).toContain('npx laqi init --force')
   })
 
   it('an unknown command still fails with exit 5, and start is not one of them', async () => {

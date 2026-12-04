@@ -453,7 +453,14 @@ function report(
     reportFatal({
       headline: `${where} has nothing to serve`,
       cause: 'No mock folder was found, or it exists but defines no endpoints.',
-      remedy: ['npx laqi init'],
+      // `init` refuses an existing folder without --force; one that defines
+      // no endpoints has nothing to lose, so point straight at the command
+      // that works.
+      remedy: [
+        runtime.source === 'dir' && existsSync(join(process.cwd(), config.dir))
+          ? 'npx laqi init --force'
+          : 'npx laqi init',
+      ],
       outcome: 'nothing is being served · exit 2',
     })
     return 2
