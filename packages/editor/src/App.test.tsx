@@ -566,6 +566,15 @@ describe('deep link', () => {
     expect(screen.queryByLabelText('response body')).toBeNull()
   })
 
+  it('keeps the list keys working when the URL names an endpoint that does not exist', async () => {
+    window.history.replaceState(null, '', '/__laqi?endpoint=GET%20/nowhere')
+    await renderApp()
+
+    fireEvent.keyDown(window, { key: 'p' })
+
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy()
+  })
+
   it("returns to the list on the browser's Back", async () => {
     await renderApp()
     fireEvent.click(screen.getByRole('button', { name: '/users' }))
