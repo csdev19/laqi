@@ -76,8 +76,9 @@ The rules, in full:
    error and empty-state testing, through `set_response`, scenarios and the
    `X-Laqi-Response` header, and the collection is untouched by them.
 4. **Misses and bad input.** A missing id serves the endpoint's `not-found`
-   response when it declares one (the scaffold already adds it to every
-   `/:id` endpoint), otherwise a built-in 404. A non-object body on a write
+   response when it declares one (`scaffold_responses` can add it to an
+   `/:id` endpoint, but it is an explicit action, not automatic), otherwise a
+   built-in 404. A non-object body on a write
    serves `validation-error` when declared, otherwise a built-in 400.
 5. **Where the data lives.** In the server's memory, never on disk. It is
    re-seeded when the process restarts, when `reset_state` is called, and when
@@ -113,10 +114,14 @@ chose the same (see below).
 **Reset reaches the server through `.laqi/state.json`, not through a new
 transport.** `reset_state` runs in the MCP process and the data lives in the
 server process. The MCP tool already writes the shared state file and the
-server already reads it on every request. A monotonic `collectionsEpoch`
-counter in that file is the whole signal: the server re-seeds when it sees a
-higher number than the one it started with. This works while the server runs,
-is a no-op while it is stopped, and needs no port discovery.
+server already reads it on every request. A random `collectionsResetToken`
+in that file is the whole signal: `reset_state` writes a fresh one, and the
+server re-seeds when the token differs from the one it last saw (it takes the
+file's value at startup, so a restart does not reset twice). A token rather
+than a counter, because a counter fails silently if the state file is deleted
+and the count starts again from a number the server has already seen. This
+works while the server runs, is a no-op while it is stopped, and needs no port
+discovery.
 
 ## How this compares
 
@@ -229,6 +234,11 @@ Rejected, see non-goals.
   is not an array of objects with ids, a member with an unsupported shape).
   Members of an invalid collection are not served, like a duplicate route, and
   the error band names the cause.
+- **The repository's own example cannot opt in as it stands.**
+  `examples/todo-app` answers `GET /todos` with a wrapped body
+  (`{ "items": [...] }`), which is not a valid seed, and its README explains
+  that it is deliberately stateless. It is left alone; this is the first
+  evidence for the wrapped-body reopen condition below.
 - **Not what a real backend does in every detail.** Ids are assigned and
   never reused, `PATCH` is a shallow merge, there is no validation beyond
   "is a JSON object". Good enough to drive a UI, not a contract test.

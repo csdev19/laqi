@@ -14,11 +14,11 @@ return it to its seed. No query language, no relations.
 
 ## In one minute
 
-**What.** Mocks are static today. With `examples/todo-app`, `POST /todos`
-answers with id 4 and `GET /todos` still lists three; `GET /todos/999` returns
-the same body as `GET /todos/1`. After this plan, adding `"collection": "todos"`
-to the todo endpoints makes them behave like a small table, and
-`reset_state` puts it back.
+**What.** Mocks are static today. With a todo mock that seeds three items,
+`POST /todos` answers with id 4 and `GET /todos` still lists three; `GET
+/todos/999` returns the same body as `GET /todos/1`. After this plan, adding
+`"collection": "todos"` to the todo endpoints makes them behave like a small
+table, and `reset_state` puts it back.
 
 **Why this shape.** The decision and the comparison with json-server and
 Mockoon are in [ADR-0014](/decisions/0014-mini-state-collections/); read its
@@ -30,16 +30,17 @@ server's memory, and reset travels through `.laqi/state.json`.
 
 **What the work is.**
 
-1. Schema: the `collection` field and a `collectionsEpoch` counter in state.
+1. Schema: the `collection` field and a random `collectionsResetToken` in state.
 2. Core: validate collections at load time (a pure planner), and a pure
    in-memory store.
 3. Server: the mock handler uses the store; control plane routes list and reset
    collections.
-4. MCP and `Project`: `reset_state` bumps the epoch; `create_endpoint` and
+4. MCP and `Project`: `reset_state` writes a fresh reset token; `create_endpoint` and
    `update_endpoint` carry the field instead of silently deleting it.
 5. Panel: a chip on collection endpoints, and "Reset all to default" resets
    data too.
-6. Docs and the todo example.
+6. Docs. The repository's todo example is left alone (its list body is
+   wrapped, see ADR-0014); tests use a fixture project instead.
 
 ### Decisions
 
@@ -48,7 +49,7 @@ server's memory, and reset travels through `.laqi/state.json`.
 | `collection` is one optional string on an endpoint; operation inferred from method and path shape; seed is the list default | One word on files people already have; the three writers round-trip a string                                               | Creates [ADR-0014](/decisions/0014-mini-state-collections/)          |
 | Only the `default` response is live; named non-default responses stay canned                                                | Keeps `set_response`, scenarios and `X-Laqi-Response` meaning what they mean today                                         | ADR-0014                                                             |
 | Data lives in memory, resets on restart, `reset_state` and the panel                                                        | Traffic-produced data is not what [ADR-0004](/decisions/0004-state-outside-git/) protects; avoids secrets and junk on disk | ADR-0014                                                             |
-| Reset reaches the server through a monotonic `collectionsEpoch` in `.laqi/state.json`                                       | The MCP process cannot touch server memory; it already writes the file the server already reads per request                | ADR-0014                                                             |
+| Reset reaches the server through a random `collectionsResetToken` in `.laqi/state.json`                                     | The MCP process cannot touch server memory; it already writes the file the server already reads per request                | ADR-0014                                                             |
 | A hot reload keeps the data unless the seed array itself changed                                                            | Saving an unrelated mock must not wipe a session; editing the seed is a deliberate act that should show                    | ADR-0014 (rule 5)                                                    |
 | The response layers and `X-Laqi-Resolved` are unchanged; a new `X-Laqi-Collection` header reports collection behaviour      | The panel maps exactly four layer names to colours ([state resolution](/concepts/state-resolution/)); a fifth would ripple | Reuses [ADR-0004](/decisions/0004-state-outside-git/) (traceability) |
 | Members of an invalid collection are not served, and the error band says why                                                | Same rule as a duplicate route ([ADR-0008](/decisions/0008-multifile-and-names/)): loud, per endpoint, never fatal         | Reuses ADR-0008                                                      |
@@ -120,7 +121,7 @@ server's memory, and reset travels through `.laqi/state.json`.
 Order: 1, then 2 and 3 in parallel, then 4, 5, 6, 7, 8. Each is one
 implementer's unit.
 
-### Task 1 — Schema: `collection` and `collectionsEpoch`
+### Task 1 — Schema: `collection` and `collectionsResetToken`
 
 **Files.** `packages/schema/src/endpoint.ts`, `packages/schema/src/state.ts`,
 `packages/schema/src/endpoint.test.ts`, `packages/schema/src/state.test.ts`,
@@ -130,15 +131,18 @@ implementer's unit.
 
 - `EndpointSchema` gains `collection: z.string().regex(/^[a-z][a-z0-9-]*$/).optional()`
   (a lower-case name safe to print in a header and a message).
-- `StateSchema` gains `collectionsEpoch: z.number().int().nonnegative().default(0)`;
-  `DEFAULT_STATE` includes `0`. An old `state.json` without it parses to `0`.
+- `StateSchema` gains `collectionsResetToken: z.string().min(1).max(64).default('')`;
+  `DEFAULT_STATE` includes `''`. An old `state.json` without it parses to `''`.
+  A token is a random string (`crypto.randomUUID()`); it is compared for
+  equality only, never ordered, so a deleted state file cannot make a reset
+  invisible.
 
 **Tests that prove it.**
 
 - `"collection": "todos"` parses and survives `parse`; `""`, `"Todos"`,
   `"to dos"` and `7` are rejected with a message naming `collection`.
 - A state file with only `scenario` and `overrides` parses with
-  `collectionsEpoch === 0`; a negative or fractional epoch is rejected.
+  `collectionsResetToken === ''`; a non-string or an over-long token is rejected.
 - `EndpointSchema` still rejects an endpoint whose `default` is undeclared
   (existing test, unchanged).
 
@@ -205,17 +209,23 @@ no Hono, no `node:fs`.
 - `replace(name, idParam, input)` keeps the item's id from the URL;
   `patch` is a shallow merge that cannot change `id`; both give
   `reason: 'not-found'` for a missing id. `remove` returns the removed item.
-- `reset(name?)` re-seeds one or all. `observeEpoch(epoch)` resets all when
-  `epoch` is greater than the highest seen so far, and records it; a lower or
-  equal epoch does nothing. The constructor takes the starting epoch so a
-  restart does not reset on its first request.
-- `summary()` returns `[{ name, count, seedCount }]`.
+- `reset(name?)` re-seeds one or all and clears `dirty`. `observeToken(token)`
+  resets all when `token` differs from the last one seen, and records it; an
+  equal token does nothing. The constructor takes the starting token (the
+  state file's value at startup) so a restart does not reset on its first
+  request.
+- Each collection has a `dirty` flag: set by any successful `create`,
+  `replace`, `patch` or `remove`, cleared by `reset` and by a re-seed in
+  `sync`.
+- `summary()` returns `[{ name, count, seedCount, dirty }]`.
 
 **Tests that prove it** (all in `collection-store.test.ts`): each operation;
 ids never reused after delete; string-id seeds get UUIDs; client `id` on
 create is ignored; `maxItems` reached; `sync` keeps data on an identical seed
-and re-seeds on a changed one; `observeEpoch(3)` resets once, `observeEpoch(3)`
-again does not, `observeEpoch(2)` does not; mutating a returned item does not
+and re-seeds on a changed one; `observeToken('a')` as the first call after construction with `'a'` does not
+reset, `observeToken('b')` resets once and `observeToken('b')` again does not,
+and going back to `'a'` resets again (a token is compared, not ordered); `dirty`
+is set by a write and cleared by a reset; mutating a returned item does not
 change the store.
 
 **Acceptance.** 100% of the store's branches are exercised by the tests above
@@ -233,7 +243,7 @@ to `MockRuntime` (optional, so every existing test builds an app unchanged).
 **only if** the endpoint has a collection role **and** `resolution.name ===
 endpoint.default`:
 
-1. `store.observeEpoch(state.collectionsEpoch)` (the state is already read for
+1. `store.observeToken(state.collectionsResetToken)` (the state is already read for
    resolution).
 2. Run the operation **on receipt**, before any `delay`.
 3. Respond with the default response's `status`, `headers` and `delay`, and:
@@ -290,8 +300,8 @@ no collection, the existing code path runs untouched.
 **Behaviour.**
 
 - `serve.ts` creates one `CollectionStore` next to `counters`, built from
-  `planCollections` on the first load, with the epoch read from
-  `StateStore.read().collectionsEpoch`. `reload()` calls `store.sync(plans)`
+  `planCollections` on the first load, with the token read from
+  `StateStore.read().collectionsResetToken`. `reload()` calls `store.sync(plans)`
   with the new plans, and passes `collections` to both `createMockApp` calls
   (local and public).
 - `planCollections`' `errors` join the load errors the runtime already
@@ -302,7 +312,7 @@ no collection, the existing code path runs untouched.
   does not exist, is `400`/`404` in the usual shape. The POST goes through the
   existing cross-origin write guard.
 - `PUT /api/state` builds `next` from the stored state (`{ ...stored, scenario, overrides }`),
-  so `collectionsEpoch` is preserved instead of reset to `0`.
+  so `collectionsResetToken` is preserved instead of dropped.
 
 **Tests that prove it.**
 
@@ -311,7 +321,7 @@ no collection, the existing code path runs untouched.
   edit the seed array in the file and the collection is re-seeded;
 - `control-plane-app.test.ts`: summary shape; reset one and all; unknown name
   is `404`; cross-origin POST is `403`;
-- a test that `PUT /api/state` leaves a stored `collectionsEpoch: 5` at `5`;
+- a test that `PUT /api/state` leaves a stored `collectionsResetToken: 5` at `5`;
 - restart: build a second `startServer` in the same temp project and assert the
   collection is back at its seed.
 
@@ -325,12 +335,19 @@ no collection, the existing code path runs untouched.
 
 **Behaviour.**
 
-- `Project.resetState()` writes `{ scenario: null, overrides: {}, collectionsEpoch: current + 1 }`
-  and returns `{ cleared, collectionsEpoch }`. `cleared` keeps its meaning.
+- `Project.resetState()` writes `{ scenario: null, overrides: {}, collectionsResetToken: <fresh random token> }`
+  and returns `{ cleared }` only (the token is an internal signal and is not
+  reported to the agent). `cleared` keeps its meaning.
 - `Project.updateEndpoint(id, definition)` preserves the existing endpoint's
   `collection` when the incoming definition does not carry one. An explicit
-  removal is possible through the MCP tool and the panel (below), never by
-  accident.
+  removal is possible through the MCP tool (below) or by editing the file,
+  never by accident.
+- `Project.scaffoldResponses` passes `collection: existing.collection` into the
+  definition it writes. Today it rebuilds the definition from
+  `description`, `default` and `responses` only, and `updateEndpointInFile` is a
+  full replacement, so without this line `scaffold_responses` would delete the
+  field. Every other call of `updateEndpointInFile` in `Project` is checked the
+  same way in this task (`grep -n updateEndpointInFile packages/core/src`).
 - `Project.createEndpoint` accepts `collection`.
 - MCP: `create_endpoint` and `update_endpoint` accept an optional `collection`
   (`string`, or `null` on `update_endpoint` to remove it), described as "opt this
@@ -340,14 +357,20 @@ no collection, the existing code path runs untouched.
   includes `collection` when set. The server `instructions` string gains two
   lines on collections and on the "default response is the live one" rule.
 - Panel's `PUT /api/endpoints/:id` goes through `Project.updateEndpoint`, so it
-  inherits the preservation. The panel sends `collection` only when the user
-  changes it (task 7).
+  inherits the preservation. The panel never sends `collection` (task 7).
 
 **Tests that prove it.**
 
-- `project.test.ts`: `resetState` bumps the epoch by exactly one each call;
+- `project.test.ts`: `resetState` writes a token different from the previous one on every call;
   `updateEndpoint` without `collection` keeps it; with `null` removes it;
-  `createEndpoint` writes it to the file.
+  `createEndpoint` writes it to the file; `scaffoldResponses` on a collection
+  endpoint keeps `collection` in the file (the test fails on the current code
+  if the line above is missing).
+- A writer-preservation table test: for each operation that rewrites an
+  endpoint (`updateEndpoint` without the field, `scaffoldResponses`, a response
+  edit through `updateResponseInFile`, and the panel's `PUT /api/endpoints/:id`),
+  start from a file with `"collection": "todos"` and assert the field is still
+  there afterwards. A new writer added later must be added to the table.
 - The round trip that motivated this task: create an endpoint with
   `collection`, call `update_endpoint` through an in-memory MCP client with no
   `collection`, read the file, and assert the field is still there.
@@ -365,7 +388,8 @@ plan (no new tools); `documented-tools.test.ts` passes without count changes.
 
 **Behaviour.**
 
-- The endpoint detail shows a chip `collection: todos · 4 items` (from
+- The endpoint detail shows a chip `collection: todos · 4 items`, plus "modified" when the collection's `dirty`
+  flag is set (from
   `GET /api/collections`, refreshed on the same events the panel already
   refreshes on) and, when the live response is the default, a one-line note:
   "Served from the collection. Other responses are canned."
@@ -375,7 +399,7 @@ plan (no new tools); `documented-tools.test.ts` passes without count changes.
   and removable only by the agent or by hand.
 
 **Tests that prove it.** Component tests for the chip with and without a
-collection; `resetAll` calls both endpoints (mock the API module as the
+collection, and with and without `dirty`; `resetAll` calls both endpoints (mock the API module as the
 existing App tests do); a collection endpoint's detail shows the "canned"
 note when `boom` is selected.
 
@@ -384,8 +408,7 @@ endpoint without a collection exactly as before.
 
 ### Task 8 — Docs and the example
 
-**Files.** `examples/todo-app/laqi/api.json` and its README,
-`apps/site/src/content/docs/docs/mock-files.md` (new "Collections" section
+**Files.** `apps/site/src/content/docs/docs/mock-files.md` (new "Collections" section
 after "Scenarios"), `apps/site/src/content/docs/docs/ai-agents.md` (one
 paragraph and the `reset_state` row), `README.md`,
 `apps/documentation/src/content/docs/concepts/state-resolution.md` (a short
@@ -393,23 +416,25 @@ paragraph and the `reset_state` row), `README.md`,
 `apps/documentation/src/content/docs/decisions/0014-mini-state-collections.md`
 (status to Accepted when this plan merges, and the "Implemented by" line).
 
-**Behaviour.** The todo example gains `"collection": "todos"` on its four todo
-endpoints plus a new `GET /todos/:id` with a `not-found` response, so the
-example demonstrates add-then-list and delete-then-404. Docs state the rules
-from ADR-0014 in user language and show the one-minute example.
+**Behaviour.** `examples/todo-app` is **not** edited: its list body is wrapped
+(`{ "items": [...] }`) and its README says it is deliberately stateless. The
+docs show a self-contained example (a `todos` collection with the list, create,
+get and delete endpoints and a `not-found` response) written for the page, and
+the same JSON is the fixture the tests load. Docs state the rules from ADR-0014
+in user language.
 
-**Tests that prove it.** The example loads without errors (`examples/todo-app`
-has an existing load test or add one using `loadMocks` on the folder);
-`bun scripts/site/content-lint.ts apps/site/src` passes; the existing
+**Tests that prove it.** The documented example, extracted to a fixture folder
+under `packages/server/test-fixtures/` (or the existing fixtures location),
+loads with no errors through `loadMocks`; `bun scripts/site/content-lint.ts apps/site/src` passes; the existing
 `documented-tools.test.ts` passes.
 
-**Acceptance.** Following the example's README end to end shows `POST` then
-`GET` listing the new item, and `reset_state` returning to three.
+**Acceptance.** Following the docs page end to end against that fixture shows
+`POST` then `GET` listing the new item, and `reset_state` returning to the seed.
 
 ## Verification
 
 1. `bun install`, `bun run check:ci`, `bun run build`, `bun run test`.
-2. By hand: run `laqi` in `examples/todo-app`; `curl -X POST localhost:8000/todos -d '{"title":"x"}' -H 'content-type: application/json'`;
+2. By hand: run `laqi` in the fixture folder; `curl -X POST localhost:8000/todos -d '{"title":"x"}' -H 'content-type: application/json'`;
    `curl localhost:8000/todos` lists four; `curl localhost:8000/todos/999` is
    404; from an MCP client call `reset_state`; `curl localhost:8000/todos`
    lists three; restart `laqi` after another POST and it lists three.

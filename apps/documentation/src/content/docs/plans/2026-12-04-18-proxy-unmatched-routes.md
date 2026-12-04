@@ -44,17 +44,17 @@ header.
 
 ### Decisions
 
-| Decision                                                                                                                | Why                                                                                                           | ADR                                                         |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Mocks first; unmatched requests, any method, are forwarded. The panel and `/__laqi/*` are never forwarded.              | No priorities to manage; the control plane must not reach an upstream on a non-loopback host                  | Creates [ADR-0015](/decisions/0015-proxy-unmatched-routes/) |
-| The target is fixed at startup; the URL is built by string join and re-checked against the target origin                | A request can never choose the host. This is the line between a proxy and an open proxy                       | ADR-0015                                                    |
-| `--share --public` with a proxy is a startup refusal, and the public app refuses to be built that way                   | Without a token anyone with the tunnel URL reaches the real API from this machine                             | ADR-0015, extends [ADR-0007](/decisions/0007-public-url/)   |
-| With a token, `Authorization` is not forwarded; `proxy.headers` can add upstream credentials from environment variables | The caller's `Authorization` is laqi's token, not the upstream's; credentials cannot live in committed config | ADR-0015                                                    |
-| `Host` is rewritten to the upstream; hop-by-hop and tunnel headers dropped; `X-Laqi-*` request headers dropped          | Virtual hosting and TLS need the upstream's host; the others are not meant for the upstream                   | ADR-0015                                                    |
-| Redirects are not followed; a `Location` at the upstream is rewritten to laqi                                           | Following would hide the hop; leaving it would send the browser to the real API and around laqi               | ADR-0015                                                    |
-| CORS is laqi's only; upstream `Access-Control-*` response headers are removed                                           | One policy, the one in `laqi.config.json`; the existing `cors()` already answers preflights                   | Reuses [ADR-0007](/decisions/0007-public-url/) (CORS rule)  |
-| Default timeout 30 s, `504` on timeout, `502` on connection failure, never a hang                                       | Same rule as the rest of laqi: every path ends in a response                                                  | ADR-0015                                                    |
-| `proxied: true` and `upstream` on the log event; `X-Laqi-Proxied` response header; layers unchanged                     | Traceability, as [ADR-0004](/decisions/0004-state-outside-git/) requires; four layer names stay four          | Reuses ADR-0004                                             |
+| Decision                                                                                                                     | Why                                                                                                           | ADR                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Mocks first; unmatched requests of any method except `OPTIONS` are forwarded. The panel and `/__laqi/*` are never forwarded. | No priorities to manage; the control plane must not reach an upstream on a non-loopback host                  | Creates [ADR-0015](/decisions/0015-proxy-unmatched-routes/) |
+| The target is fixed at startup; the URL is built by string join and re-checked against the target origin                     | A request can never choose the host. This is the line between a proxy and an open proxy                       | ADR-0015                                                    |
+| `--share --public` with a proxy is a startup refusal, and the public app refuses to be built that way                        | Without a token anyone with the tunnel URL reaches the real API from this machine                             | ADR-0015, extends [ADR-0007](/decisions/0007-public-url/)   |
+| With a token, `Authorization` is not forwarded; `proxy.headers` can add upstream credentials from environment variables      | The caller's `Authorization` is laqi's token, not the upstream's; credentials cannot live in committed config | ADR-0015                                                    |
+| `Host` is rewritten to the upstream; hop-by-hop and tunnel headers dropped; `X-Laqi-*` request headers dropped               | Virtual hosting and TLS need the upstream's host; the others are not meant for the upstream                   | ADR-0015                                                    |
+| Redirects are not followed; a `Location` at the upstream is rewritten to laqi                                                | Following would hide the hop; leaving it would send the browser to the real API and around laqi               | ADR-0015                                                    |
+| CORS is laqi's only; upstream `Access-Control-*` response headers are removed                                                | One policy, the one in `laqi.config.json`; the existing `cors()` already answers preflights                   | Reuses [ADR-0007](/decisions/0007-public-url/) (CORS rule)  |
+| Default timeout 30 s, `504` on timeout, `502` on connection failure, never a hang                                            | Same rule as the rest of laqi: every path ends in a response                                                  | ADR-0015                                                    |
+| `proxied: true` and `upstream` on the log event; `X-Laqi-Proxied` response header; layers unchanged                          | Traceability, as [ADR-0004](/decisions/0004-state-outside-git/) requires; four layer names stay four          | Reuses ADR-0004                                             |
 
 ### Open questions
 
@@ -159,7 +159,7 @@ parses exactly as before.
 elsewhere in this task.
 
 **Behaviour.** `forward(request: Request, options): Promise<Response>` with
-`options = { target: URL, timeoutMs, headers, stripAuthorization, via }`.
+`options = { target: URL, timeoutMs, headers, stripAuthorization, originAllowlist }`.
 
 - **URL.** `target.origin + target.pathname.replace(/\/$/, '') + incomingPath + incomingSearch`,
   then assert the parsed origin equals `target.origin`; if not, return a
@@ -170,6 +170,11 @@ elsewhere in this task.
   `x-forwarded-*`, `forwarded`, `via`, `true-client-ip`; and `authorization`
   when `stripAuthorization` is set. Then `options.headers` are added (they win
   over the caller's), and `X-Laqi-Proxied: 1` is added.
+- **Origin guard.** When `originAllowlist` is a list and the request carries an
+  `Origin` header that is not in it, answer
+  `403 { error: 'laqi', message: 'this origin may not use the proxy' }` without
+  a fetch. A request with no `Origin` (curl, a server) is not affected. `null`
+  disables the guard.
 - **Loop guard.** A request that already carries `X-Laqi-Proxied` is answered
   `508 { error: 'laqi', message: 'proxy loop detected' }` without a fetch.
 - **Fetch.** Same method; body streamed with `duplex: 'half'` for methods that
@@ -205,6 +210,9 @@ in `beforeAll`; it records the request it received):
   gives `502` naming `ECONNREFUSED`;
 - a request already carrying `X-Laqi-Proxied` gives `508` and the stub is never
   called;
+- with `originAllowlist: ['http://localhost:5173']`, a request with
+  `Origin: https://evil.example` gives `403` and the stub is never called; one
+  with the allowed origin, and one with no `Origin`, are forwarded;
 - the stub's `Access-Control-Allow-Origin` is absent from the result.
 
 **Acceptance.** The module imports nothing from `hono`; it works on a plain
@@ -219,12 +227,15 @@ in `beforeAll`; it records the request it received):
 
 **Behaviour.**
 
-- `MockRuntime` gains `proxy?: { target: URL; timeoutMs: number; headers: Record<string,string>; stripAuthorization?: boolean }`.
+- `MockRuntime` gains `proxy?: { target: URL; timeoutMs: number; headers: Record<string,string>; stripAuthorization?: boolean; originAllowlist?: string[] | null }`.
 - In `app.all('*')`: if the path is `RESERVED_PREFIX` or starts with
   `RESERVED_PREFIX + '/'`, behave as today (404 body) even with a proxy. If
   `runtime.proxy` is set, forward with task 2, and emit a `request` event with
   `endpointId: null`, `proxied: true`, `upstream: '<host>'`, the response's real
   `status` and the measured `ms`. Otherwise behave exactly as today.
+- `OPTIONS` is never forwarded: the `cors()` middleware answers every unmocked
+  `OPTIONS` before the catch-all, preflight or not. This is intended and
+  documented (task 7), not a gap to close here.
 - `LaqiEvent`'s `request` variant gains `proxied?: true` and `upstream?: string`.
 - The `cors()` middleware stays where it is. Add `X-Laqi-Proxied` to its
   `exposeHeaders`.
@@ -237,13 +248,14 @@ in `beforeAll`; it records the request it received):
   laqi's configured CORS value (even when the stub sends its own);
 - `GET /users` mocked, `POST /users` not: the POST is forwarded;
 - a preflight `OPTIONS` to an unmocked route is answered by laqi (`204`) and
-  the stub receives nothing;
+  the stub receives nothing; so is a plain `OPTIONS` with no
+  `Access-Control-Request-Method` (documented behaviour);
 - `/__laqi/api/state` and `/__laqi` with a proxy configured return the local
   404 and the stub receives nothing;
 - `X-Laqi-Response: boom` on a mocked route is applied by laqi; on an unmocked
   route it is not forwarded (stub did not see it);
 - the emitted event for a proxied request has `endpointId: null`, `proxied: true`,
-  `upstream`, the stub's status, and `ms > 0`;
+  `upstream`, the stub's status, and `ms >= 0`;
 - no `proxy` configured: every existing `no-route.test.ts` assertion passes
   unmodified.
 
@@ -258,7 +270,7 @@ in `beforeAll`; it records the request it received):
 - `createPublicApp` throws if `runtime.token === null` and `runtime.mock.proxy`
   is set, with a message that names `--share --public` (defense in depth behind
   the CLI check in task 5).
-- It passes `proxy: { ...runtime.mock.proxy, stripAuthorization: runtime.token !== null }`
+- It passes `proxy: { ...runtime.mock.proxy, stripAuthorization: runtime.token !== null, originAllowlist: null }`
   to `createMockApp`.
 - Nothing else changes; the order (reserved prefix, rate limit, preflight,
   token, mock app) is untouched.
@@ -291,12 +303,20 @@ in `beforeAll`; it records the request it received):
 **Behaviour.**
 
 - `--proxy <url>` is added to `CLI_ARGS_CONFIG` and to `USAGE`
-  ("forward routes with no mock to this URL. Mocks always win"). It overrides
-  `proxy.target` from the file. An invalid URL is a fatal error with exit code
+  ("forward routes with no mock to this URL. Mocks always win"). It replaces
+  only `proxy.target`: `timeoutMs` and `headers` from the file are kept (deep
+  merge), and `--proxy` with no `proxy` block in the file uses the defaults. An invalid URL is a fatal error with exit code
   5 and "nothing was started", the same shape as `--port abc`.
 - `proxy.headers` values have `${NAME}` references replaced from `process.env`
   at startup. A reference to an unset variable is a fatal error naming the
   variable.
+- Credential rules for the local listener, applied only when `proxy.headers` is
+  non-empty: refuse to start if `host` is not a loopback address (the existing
+  `isLoopback` in `serve.ts`) or if `cors` is `"*"` (remedy: list the frontend's origins
+  in `cors`); and pass `originAllowlist: cors` to the local app. Without
+  `proxy.headers`, a non-loopback `host` with a proxy only prints a notice that
+  anyone on the network can reach the upstream through this machine. The
+  public app (`--share`) passes `originAllowlist: null`; it has the token.
 - Startup refusals, each fatal with a remedy line: `--share --public` with a
   proxy ("sharing without a token would let anyone use your upstream"); a
   target whose host is `localhost`, `127.0.0.1`, `::1` or `0.0.0.0` and whose
@@ -312,7 +332,10 @@ in `beforeAll`; it records the request it received):
 **Tests that prove it.**
 
 - `index.test.ts`: `--proxy not-a-url` exits 5 and starts nothing;
-  `--share --public --proxy https://x` exits 5; `--proxy http://127.0.0.1:8000`
+  `--share --public --proxy https://x` exits 5; a config with `proxy.headers`
+  and the default `cors: "*"` exits 5 with the remedy; the same with
+  `--host 0.0.0.0`; `--proxy` over a file `proxy` keeps its `timeoutMs` and
+  `headers`; `--proxy http://127.0.0.1:8000`
   with the default port exits 5; the `USAGE` text lists `--proxy` and the
   existing flag-vs-USAGE test passes;
 - `serve.test.ts`: start a server on port 0 with a stub upstream and a mocked
@@ -355,7 +378,8 @@ unmatched.
 
 **Files.** `apps/site/src/content/docs/docs/mock-files.md` or a new
 `docs/proxy.md` (a short page: the one-minute example, the precedence rule,
-what is changed on the way, what is not, and the sharing rules), `README.md`
+what is changed on the way, what is not, that `OPTIONS` is always answered by
+laqi, the credential rules for the local listener, and the sharing rules), `README.md`
 (flags and config), `apps/documentation/src/content/docs/decisions/0015-proxy-unmatched-routes.md`
 (status to Accepted at merge), and
 `apps/documentation/src/content/docs/decisions/0007-public-url.md` is **not**

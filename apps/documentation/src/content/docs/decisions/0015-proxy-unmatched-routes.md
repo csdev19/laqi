@@ -34,11 +34,16 @@ exactly as today; requests that match nothing are forwarded to the upstream and
 its answer is returned.** It is off unless configured.
 
 1. **Configuration.** `proxy` in `laqi.config.json` (`{ "target": "https://api.example.com", "timeoutMs": 30000 }`)
-   or `--proxy <url>` on the command line, which wins. The target is fixed at
-   startup. A request can never choose the host it is forwarded to.
+   or `--proxy <url>` on the command line, which replaces only the target. The
+   target is fixed at startup. A request can never choose the host it is
+   forwarded to. `proxy.headers` adds fixed request headers (an upstream
+   credential) and may take values from environment variables, never from the
+   committed file.
 2. **Precedence.** Mocks first, always. `GET /users` mocked and `POST /users`
-   not: the POST is forwarded. The panel, the control plane and `/__laqi/*` are
-   never forwarded. `X-Laqi-Response` and `X-Laqi-Scenario` are for laqi and
+   not: the POST is forwarded. `OPTIONS` is the exception: laqi's CORS layer
+   answers every unmocked `OPTIONS` itself, preflight or not, so a real
+   `OPTIONS` call meant for the upstream is not forwarded. The panel, the
+   control plane and `/__laqi/*` are never forwarded. `X-Laqi-Response` and `X-Laqi-Scenario` are for laqi and
    are not sent upstream.
 3. **What laqi changes on the way.** The `Host` header becomes the upstream's.
    Hop-by-hop headers and tunnel-added headers (`cf-*`, `x-forwarded-*`,
@@ -59,6 +64,14 @@ its answer is returned.** It is off unless configured.
    front of the mock app. In addition: `--share --public` together with a proxy
    is refused at startup, and a bearer token holder's `Authorization` header is
    not forwarded upstream.
+8. **The local listener has no token, so credentials get extra rules.** The
+   local port has no bearer token, defaults to `cors: "*"`, and `--host
+0.0.0.0` binds it to the LAN. With `proxy.headers` set, laqi refuses to
+   start if the host is not loopback, or if `cors` is `*`, and answers `403` to
+   a forwarded request whose `Origin` is not in the `cors` allowlist. Without
+   `proxy.headers` laqi adds no credential, and a non-loopback host only prints
+   a notice that anyone on the network can reach the upstream through this
+   machine.
 
 ## Why
 
@@ -75,8 +88,19 @@ configured host.
 **`--share --public` plus a proxy is refused outright, not warned about.**
 Without a token, anyone who finds the tunnel URL can send requests to your real
 API from your network, with whatever credentials you configured. Every other
-combination has a token in front of it ([ADR-0007](/decisions/0007-public-url/),
-rule 1). The refusal costs one rarely wanted combination.
+_tunnel_ combination has a token in front of it
+([ADR-0007](/decisions/0007-public-url/), rule 1). The refusal costs one
+rarely wanted combination.
+
+**The local listener is the other way in, and it is guarded where it matters.**
+A web page open in the developer's browser can send a request to
+`http://localhost:8000` without any preflight if it is a "simple" `POST`. With
+an injected credential, that would be a forged request to the real API signed
+with the developer's token, which is the same attack the control plane's
+cross-origin write guard exists to stop. So credentials require an origin
+allowlist and a loopback host, and requests from other origins are refused.
+The credential-free case is left open on purpose: laqi then forwards what the
+caller could send directly.
 
 **The shared tunnel's `Authorization` is not forwarded.** When a token is
 required, the caller's `Authorization: Bearer <laqi token>` is laqi's credential.
@@ -152,7 +176,13 @@ variables (`${NAME}`) instead.
   the upstream host when both are on; nothing stronger is enforced, because the
   user chose both.
 - **Credentials configured as `proxy.headers` are used for every proxied
-  request, whoever sent it.** Same exposure, same notice.
+  request, whoever sent it.** Same exposure, same notice; on the local
+  listener the loopback, allowlist and `Origin` rules above apply.
+- **Without `proxy.headers`, a non-loopback `--host` makes laqi a fixed-target
+  forwarder for the whole network**, with only a notice. A page in the
+  developer's browser can also make the machine call an upstream that is only
+  reachable from it, when `cors` is `*`; the response stays unreadable to
+  that page but the request is sent.
 - **Response bytes are not rewritten** beyond `Location`. Absolute URLs inside
   JSON bodies still point at the upstream, and cookies keep their `Domain`.
   Frontends that depend on either may need the upstream to be CORS-friendly or
