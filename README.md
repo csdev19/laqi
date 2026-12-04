@@ -263,9 +263,23 @@ started this rewrite. `laqi --share` opens a public URL to your mocks:
 laqi --share
 ```
 
-It needs [`cloudflared`](https://github.com/cloudflare/cloudflared) on your
-PATH (`brew install cloudflared`; no account, no login). laqi prints the URL,
-a bearer token, and a ready-to-paste `curl`.
+It needs [`cloudflared`](https://github.com/cloudflare/cloudflared) (no
+account, no login). If it is missing and you are at a terminal, laqi asks
+`cloudflared is required for --share. Install it now? [Y/n]` and, on yes,
+installs it:
+
+- macOS: `brew install cloudflared` (only if `brew` exists).
+- Windows: `winget install --id Cloudflare.cloudflared`.
+- Linux: no `sudo`. laqi downloads the official release binary from
+  `https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-<amd64|arm64>`
+  to `~/.cache/laqi/bin/cloudflared` (or `$XDG_CACHE_HOME/laqi/bin/cloudflared`)
+  and uses it from there on later runs.
+
+On no, or when the install fails, laqi prints the command for your platform and
+exits with code 1. When stdin or stdout is not a terminal (CI, an agent over
+MCP) it never asks and never installs: it prints the command and fails. Once
+the tunnel opens, laqi prints the URL, a bearer token, and a ready-to-paste
+`curl`.
 
 **What goes through the tunnel is only the mocks.** The panel and the control
 plane live on a second, local-only listener — they are not protected behind

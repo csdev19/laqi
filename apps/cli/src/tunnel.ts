@@ -1,4 +1,10 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import {
+  cachedCloudflaredPath,
+  currentInstallEnv,
+  manualInstructions,
+  type InstallResult,
+} from './cloudflared-install'
 
 export type Tunnel = {
   url: string
@@ -23,44 +29,95 @@ export type Spawner = (command: string, args: string[]) => ChildProcess
 
 const TRYCLOUDFLARE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i
 
-export const CLOUDFLARED_MISSING = [
-  'cloudflared is not installed, and --share needs it to open a public URL.',
-  '',
-  '  macOS     brew install cloudflared',
-  '  linux     https://github.com/cloudflare/cloudflared/releases',
-  '  windows   winget install --id Cloudflare.cloudflared',
-  '',
-  'No account or login is required for a quick tunnel.',
-].join('\n')
+/**
+ * What to tell someone whose machine has no cloudflared: the exact command
+ * for their platform, not a menu of all three.
+ */
+export function cloudflaredMissing(
+  platform: NodeJS.Platform = process.platform,
+  reason: string | null = null,
+): string {
+  return [
+    'cloudflared is not installed, and --share needs it to open a public URL.',
+    ...(reason === null ? [] : ['', `The install did not finish: ${reason}`]),
+    '',
+    `  ${manualInstructions(platform)}`,
+    ...(platform === 'linux'
+      ? [`  or save it as ${cachedCloudflaredPath(currentInstallEnv())} (chmod 755)`]
+      : []),
+    '',
+    'No account or login is required for a quick tunnel.',
+  ].join('\n')
+}
 
 /** How long to wait for the URL before giving up. */
 export const URL_TIMEOUT_MS = 30_000
 
-export function createCloudflaredProvider(options: { spawner?: Spawner } = {}): TunnelProvider {
+export type CloudflaredProviderOptions = {
+  spawner?: Spawner
+  /** Offers to install the binary; only given when a person can answer. */
+  installer?: () => Promise<InstallResult>
+  platform?: NodeJS.Platform
+  /** Where a previous laqi install left the binary (Linux), if anywhere. */
+  cachedBinary?: string | null
+}
+
+export function createCloudflaredProvider(
+  options: CloudflaredProviderOptions = {},
+): TunnelProvider {
   const spawner: Spawner =
     options.spawner ??
     ((command, args) => spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] }))
+  const platform = options.platform ?? process.platform
+  const cachedBinary =
+    options.cachedBinary !== undefined
+      ? options.cachedBinary
+      : platform === 'linux'
+        ? cachedCloudflaredPath(currentInstallEnv())
+        : null
+  // PATH first; replaced by the cache path or a fresh install once found.
+  let binary = 'cloudflared'
+
+  const probe = (command: string) =>
+    new Promise<boolean>((resolve) => {
+      let child: ChildProcess
+      try {
+        child = spawner(command, ['--version'])
+      } catch {
+        return resolve(false)
+      }
+      child.on('error', () => resolve(false))
+      child.on('exit', (code) => resolve(code === 0))
+    })
 
   return {
     name: 'cloudflared',
 
     async unavailable() {
-      return new Promise((resolve) => {
-        let child: ChildProcess
-        try {
-          child = spawner('cloudflared', ['--version'])
-        } catch {
-          return resolve(CLOUDFLARED_MISSING)
+      if (await probe('cloudflared')) return null
+      if (cachedBinary !== null && (await probe(cachedBinary))) {
+        binary = cachedBinary
+        return null
+      }
+      let reason: string | null = null
+      if (options.installer !== undefined) {
+        const result = await options.installer()
+        if (result.installed) {
+          if (await probe(result.binary)) {
+            binary = result.binary
+            return null
+          }
+          reason = 'cloudflared is still not runnable; open a new terminal and retry'
+        } else {
+          reason = result.reason
         }
-
-        child.on('error', () => resolve(CLOUDFLARED_MISSING))
-        child.on('exit', (code) => resolve(code === 0 ? null : CLOUDFLARED_MISSING))
-      })
+      }
+      return cloudflaredMissing(platform, reason)
     },
 
     start({ port, signal }) {
       return new Promise<Tunnel>((resolve, reject) => {
-        const child = spawner('cloudflared', [
+        const child = spawner(binary, [
           'tunnel',
           '--no-autoupdate',
           '--url',

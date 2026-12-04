@@ -14,6 +14,7 @@ import { runMigrate } from './migrate'
 import { laqiVersion, outputLevel } from './output'
 import type { Runtime } from './runtime'
 import { startServer, type ShareOptions } from './serve'
+import { isInteractive, offerInstall, terminalInstallDeps } from './cloudflared-install'
 import { createCloudflaredProvider } from './tunnel'
 import { watchMocks } from './watcher'
 
@@ -205,7 +206,11 @@ async function main(): Promise<void> {
     return
   }
 
-  const provider = createCloudflaredProvider()
+  // Only a person at a terminal is ever asked; CI and agents over MCP get the
+  // manual command and today's failure.
+  const provider = createCloudflaredProvider({
+    installer: isInteractive() ? () => offerInstall(terminalInstallDeps()) : undefined,
+  })
   let share: ShareOptions | undefined
 
   if (wantsShare) {
