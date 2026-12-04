@@ -46,7 +46,9 @@ export function linuxDownloadUrl(arch: string): string | null {
 
 /** The line a person can run themselves, per platform. */
 export function manualInstructions(platform: NodeJS.Platform): string {
-  if (platform === 'darwin') return 'brew install cloudflared'
+  if (platform === 'darwin') {
+    return `brew install cloudflared   (needs Homebrew; without it, download from ${RELEASES_URL})`
+  }
   if (platform === 'win32') return 'winget install --id Cloudflare.cloudflared'
   return `download the binary for your platform from ${RELEASES_URL}`
 }

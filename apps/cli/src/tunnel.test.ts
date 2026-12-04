@@ -314,3 +314,21 @@ describe('install that this terminal cannot see yet', () => {
     expect(message).not.toContain('winget')
   })
 })
+
+describe('a downloaded binary that will not run', () => {
+  it('reports the failure and the manual way, not a new terminal', async () => {
+    const provider = createCloudflaredProvider({
+      spawner: () => {
+        const child = new FakeChild()
+        setImmediate(() => child.emit('exit', 126))
+        return child as unknown as ChildProcess
+      },
+      installer: async () => ({ installed: true, binary: '/cache/cf' }),
+      platform: 'linux',
+      cachedBinary: null,
+    })
+    const message = await provider.unavailable()
+    expect(message).toContain('would not run')
+    expect(message).not.toContain('new terminal')
+  })
+})

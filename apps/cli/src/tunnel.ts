@@ -115,7 +115,8 @@ export function createCloudflaredProvider(
             binary = result.binary
             return null
           }
-          return cloudflaredInstalledNotOnPath()
+          if (result.binary === 'cloudflared') return cloudflaredInstalledNotOnPath()
+          reason = 'the downloaded file would not run on this machine'
         } else {
           reason = result.reason
         }
