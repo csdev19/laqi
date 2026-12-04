@@ -565,7 +565,8 @@ describe('which listener failed', () => {
 
 describe('generation through a live server', () => {
   // The types route is the one request in this file that loads the
-  // generation stack and the TypeScript compiler. That import used to be
+  // generation stack and quicktype-core (the TypeScript compiler is loaded by
+  // the schema import route). That import used to be
   // charged to the first test below, behind a 30 second budget of its own;
   // under load it alone was measured at 13 to 16 seconds.
   beforeAll(warmGenerationStack)

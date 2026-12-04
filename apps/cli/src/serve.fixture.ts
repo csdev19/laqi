@@ -97,7 +97,8 @@ export const it = base.extend<{ lab: Lab }>({
 })
 
 /**
- * Loads the generation stack, TypeScript compiler included, into this
+ * Loads the generation stack, TypeScript compiler and quicktype-core
+ * included, into this
  * worker before the first test needs it.
  *
  * `POST /api/schema/import` with a pasted model is the request that imports
@@ -109,7 +110,10 @@ export const it = base.extend<{ lab: Lab }>({
  * then sees the warm cost only.
  */
 export async function warmGenerationStack(): Promise<void> {
-  const { importSchema } = await import('@laqi/generate')
+  const { importSchema, inferShape, printTypes } = await import('@laqi/generate')
+  // The types route prints through quicktype-core, a separate lazy import
+  // from the TypeScript compiler that the schema import below loads.
+  await printTypes(inferShape({ id: 1 }), { typeName: 'Warm' })
   await importSchema({
     kind: 'typescript-paste',
     source: 'export interface Warm { id: number }',

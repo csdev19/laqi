@@ -15,7 +15,7 @@ export default defineConfig({
     // Under load (several suites running at once, as parallel worktrees
     // do), the compiler-bound requests scale with the load rather than with
     // the test, so the suites that chain several of them set their own
-    // budget and warm the compiler in a hook: see `apps/cli/src/serve.fixture.ts`
+    // budget and warm the compiler and quicktype in a hook: see `apps/cli/src/serve.fixture.ts`
     // for the measurements. The MCP stdio suite pins its own 30s hook
     // timeout inline, so the value below does not reach it.
     testTimeout: 20_000,
