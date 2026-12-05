@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/csdev19/laqi/compare/site-v0.3.0...site-v0.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* first-run papercuts (CORS preflight, empty folder, init routes in docs) ([#100](https://github.com/csdev19/laqi/issues/100)) ([8d9c156](https://github.com/csdev19/laqi/commit/8d9c1565577184a11929eaac3ef33c0558cff6a7))
+* report the real version over MCP, and keep OpenAPI integer formats in range ([#78](https://github.com/csdev19/laqi/issues/78)) ([dbce30c](https://github.com/csdev19/laqi/commit/dbce30cbb3684d3f5988b689fefb330ae4551785))
+
 ## [0.3.0](https://github.com/csdev19/laqi/compare/site-v0.2.0...site-v0.3.0) (2026-10-07)
 
 
