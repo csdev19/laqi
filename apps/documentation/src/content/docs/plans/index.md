@@ -15,11 +15,11 @@ Latest proposals, all dated 2026-12-04 and all **Proposed** (nothing implemented
   mocks answer from laqi, the rest passes through. Needs
   [ADR-0015](/decisions/0015-proxy-unmatched-routes/).
 
-Latest plan: [Plan 16 — Docs housekeeping](/plans/2026-10-07-16-docs-housekeeping/).
+Plans 16 and 17 are the October housekeeping and fixes plans; [Plan 16 — Docs housekeeping](/plans/2026-10-07-16-docs-housekeeping/).
 It brings these docs back in line with `main`, and proposes deriving the status
 column below from PR state instead of maintaining it by hand. Until that lands,
 the column is hand-maintained: last checked against `gh pr list` on
-**2026-10-07**.
+**2026-10-07** (rows 18-20 are dated 2026-12-04 and **Proposed**).
 
 v2.0.0 was built in six plans (plan 2 was split in two so each could close with
 its own PR). Each one produces working software that can be tested on its own,

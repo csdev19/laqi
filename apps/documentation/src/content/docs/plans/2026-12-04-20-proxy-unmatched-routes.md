@@ -138,7 +138,7 @@ header.
 
 ## Tasks
 
-Order: 1; then 2; then 3 and 4 (parallel); then 5; then 6 and 7. Each is one
+Order: 1; then 2; then 3; then 4 (its tests need the forwarding catch-all and the `MockRuntime.proxy` type from task 3); then 5; then 6 and 7. Each is one
 implementer's unit.
 
 ### Task 1 — Schema: `proxy` in the config

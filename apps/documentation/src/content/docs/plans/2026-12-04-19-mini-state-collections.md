@@ -118,7 +118,7 @@ server's memory, and reset travels through `.laqi/state.json`.
 
 ## Tasks
 
-Order: 1, then 2 and 3 in parallel, then 4, 5, 6, 7, 8. Each is one
+Order: 1, 2, 3 (task 3's store is built from the `CollectionPlan` type task 2 defines), then 4, 5, 6, 7, 8. Each is one
 implementer's unit.
 
 ### Task 1 — Schema: `collection` and `collectionsResetToken`
@@ -384,12 +384,15 @@ no collection, the existing code path runs untouched.
   (`buildRouteTable` in `route-table.ts`), and task 2 removes the members of an
   invalid collection from that table. Left as written, `update_endpoint(id,
 collection: null)` would answer "unknown endpoint" for exactly the endpoints
-  it is meant to fix. So `Project.load` builds `byId` from the endpoints
-  **before** the collection removal: unserved members are not in `endpoints`
-  (not served, not listed as live) but stay in `byId`, so
+  it is meant to fix. So `Project.load` also returns a separate `repairById` map built from the
+  endpoints **before** the collection removal (`byId` keeps its meaning, so
+  `set_response`, `get_state` and `get_response` never act on an unserved
+  member). Unserved members are not in `endpoints` or `byId`, but only
+  `updateEndpoint`, `deleteEndpoint`, `scaffoldResponses` and `createEndpoint`'s
+  existence check read `repairById`, so
   `update_endpoint(id, collection: null)` and `delete_endpoint(id)` reach them
   and the next load clears the error. `createEndpoint`'s "already exists" check
-  uses the same map, so a member id cannot be recreated by accident. Every
+  uses it too, so a member id cannot be recreated by accident. Every
   collection load error names the endpoint id it concerns (task 2), so the
   agent knows which id to pass.
 - MCP: `create_endpoint` and `update_endpoint` accept an optional `collection`
