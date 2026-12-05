@@ -14,7 +14,7 @@ laqi init
 ```
 
 `laqi init` writes a `laqi/` folder with a small todos API — `GET /todos`,
-`POST /todos`, `POST /auth/login` — each endpoint carrying named
+`POST /todos`, `GET /todos/:id`, `POST /auth/login` — each endpoint carrying named
 responses (`ok`, `empty`, `error`, …) and three ready-made scenarios:
 `offline`, `logged-out`, and `empty-state`.
 

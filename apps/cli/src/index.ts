@@ -430,6 +430,13 @@ function reportFailure(failure: Failure): void {
   console.error(renderFailure(failure, outputLevel()))
 }
 
+/** The `init` command for this folder: `--dir` for a custom one. Never
+ *  `--force`: it overwrites, and a folder with no endpoints can still hold
+ *  files. `init` itself says what is in the way and offers `--force`. */
+function initRemedy(config: LaqiConfig): string {
+  return config.dir === 'laqi' ? 'npx laqi init' : `npx laqi init --dir ${config.dir}`
+}
+
 function reportFatal(failure: Omit<Failure, 'severity'>): void {
   reportFailure({ severity: 'fatal', ...failure })
 }
@@ -458,6 +465,7 @@ function report(
     reportFatal({
       headline: `${where} has nothing to serve`,
       cause: 'No mock folder was found, or it exists but defines no endpoints.',
+      remedy: [initRemedy(config)],
       outcome: 'nothing is being served · exit 2',
     })
     return 2

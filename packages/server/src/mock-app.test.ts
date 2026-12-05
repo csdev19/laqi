@@ -123,6 +123,22 @@ describe('createMockApp', () => {
     expect(res.headers.get('X-Laqi-Resolved')).toBe('ok (default)')
   })
 
+  it('reflects the headers a browser preflight asks for, so custom headers are allowed', async () => {
+    const res = await makeApp().request('/users', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:3000',
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Headers': 'x-api-key,accept-language,x-laqi-response',
+      },
+    })
+    expect(res.status).toBe(204)
+    expect(res.headers.get('Access-Control-Allow-Headers')).toBe(
+      'x-api-key,accept-language,x-laqi-response',
+    )
+    expect(res.headers.get('Vary')).toContain('Access-Control-Request-Headers')
+  })
+
   it('never lets a mock-declared header override the real resolved header (I11)', async () => {
     const spoofed: LoadedEndpoint[] = [
       {
