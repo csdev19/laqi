@@ -1,8 +1,8 @@
 ---
-title: Plan 16 — The request log over MCP
+title: Plan 18 — The request log over MCP
 ---
 
-# Plan 16 — The request log over MCP
+# Plan 18 — The request log over MCP
 
 **Date:** 2026-12-04
 **Status:** Proposed. Nothing in this plan is implemented.
@@ -86,7 +86,7 @@ transport, that is the moment to write an ADR.
 - Making the panel's log read from the server buffer (it would let a freshly
   opened panel tab show history; a good follow-up, not required here).
 - The `Host` header check from open question 2.
-- Anything for proxied requests. [Plan 18](/plans/2026-12-04-18-proxy-unmatched-routes/)
+- Anything for proxied requests. [Plan 20](/plans/2026-12-04-20-proxy-unmatched-routes/)
   adds a `proxied` field to the same entry shape.
 
 ## Background an implementer needs
@@ -115,33 +115,36 @@ transport, that is the moment to write an ADR.
 
 ```ts
 type RequestLogEntry = {
-  seq: number // monotonic, starts at 1 per server start
-  at: string // ISO 8601
-  via: 'local' | 'tunnel'
-  method: string
-  path: string // requested pathname, not the route pattern
-  query: string // query string without "?", sensitive parameter values masked, "" when none
-  status: number
-  ms: number
-  endpointId: string | null // null: no route matched
-  resolvedName?: string
-  resolvedLayer?: string
-  headers: Record<string, string> // allowlist only, see task 2
-  redacted?: string[] // key and parameter names that were masked, in the query or the body
+  seq: number; // monotonic, starts at 1 per server start
+  at: string; // ISO 8601
+  via: "local" | "tunnel";
+  method: string;
+  path: string; // requested pathname, not the route pattern
+  query: string; // query string without "?", sensitive parameter values masked, "" when none
+  status: number;
+  ms: number;
+  endpointId: string | null; // null: no route matched
+  resolvedName?: string;
+  resolvedLayer?: string;
+  headers: Record<string, string>; // allowlist only, see task 2
+  redacted?: string[]; // key and parameter names that were masked, in the query or the body
   body?: {
-    text?: string // JSON, +json and form bodies only, after redaction
-    contentType?: string
-    bytes: number // size on the wire when known
-    truncated: boolean
-  }
-}
+    text?: string; // JSON, +json and form bodies only, after redaction
+    contentType?: string;
+    bytes: number; // size on the wire when known
+    truncated: boolean;
+  };
+};
 ```
 
 ## Tasks
 
-Each task is one implementer's unit. Task 1 and task 2 are independent; task 3
-needs 1 (it returns the log's types); task 4 needs 1 and 2; task 5 needs 3 and
-4 (it reads the discovery file task 4 creates); task 6 needs everything.
+Each task is one implementer's unit, built in the order written. Task 2 needs
+task 1: task 1 owns the extension of the `request` variant in
+`packages/core/src/events.ts` (`at`, `via`, `query`, `headers`, `body`), and task
+2 fills those fields, so it does not compile without them. Task 3 needs 1 (it
+returns the log's types); task 4 needs 1 and 2; task 5 needs 3 and 4 (it reads
+the discovery file task 4 creates); task 6 needs everything.
 
 ### Task 1 — `RequestLog` ring buffer in `@laqi/core`
 

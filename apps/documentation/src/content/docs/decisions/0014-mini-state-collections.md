@@ -6,7 +6,7 @@ title: ADR-0014 — A mock endpoint group can opt in to a small, resettable coll
 
 **Status:** Proposed
 **Date:** 2026-12-04
-**Implemented by:** [Plan 17](/plans/2026-12-04-17-mini-state-collections/); not yet implemented.
+**Implemented by:** [Plan 19](/plans/2026-12-04-19-mini-state-collections/); not yet implemented.
 
 ## Context
 
@@ -43,7 +43,10 @@ code, no expressions.
     "collection": "todos",
     "default": "ok",
     "responses": {
-      "ok": { "status": 200, "body": [{ "id": 1, "title": "Buy milk", "done": false }] },
+      "ok": {
+        "status": 200,
+        "body": [{ "id": 1, "title": "Buy milk", "done": false }]
+      },
       "empty": { "status": 200, "body": [] },
       "boom": { "status": 500, "body": { "code": "INTERNAL" } }
     }
@@ -56,7 +59,10 @@ code, no expressions.
   "GET /todos/:id": {
     "collection": "todos",
     "default": "ok",
-    "responses": { "ok": { "status": 200 }, "not-found": { "status": 404, "body": { "message": "No such todo" } } }
+    "responses": {
+      "ok": { "status": 200 },
+      "not-found": { "status": 404, "body": { "message": "No such todo" } }
+    }
   }
 }
 ```
@@ -89,6 +95,11 @@ The rules, in full:
 6. **Traceability.** Every collection response carries
    `X-Laqi-Collection: todos (4 items)`, or `todos (not found)`. The four
    resolution layers and `X-Laqi-Resolved` do not change.
+7. **Relation to ADR-0004.** This decision amends
+   [ADR-0004](/decisions/0004-state-outside-git/)'s rejection of in-memory
+   state for collections only. The amendment takes effect when this ADR is
+   Accepted; until then ADR-0004 stands unchanged. ADR-0004 carries a status
+   note saying so.
 
 ## Why
 
@@ -241,6 +252,10 @@ Rejected, see non-goals.
   (`{ "items": [...] }`), which is not a valid seed, and its README explains
   that it is deliberately stateless. It is left alone; this is the first
   evidence for the wrapped-body reopen condition below.
+- **ADR-0004 is amended, not honoured to the letter.** It rejected in-memory
+  state; this ADR accepts it for collections. The amendment is proposed here
+  and becomes effective only when this ADR is Accepted (see the note on
+  [ADR-0004](/decisions/0004-state-outside-git/)).
 - **Not what a real backend does in every detail.** Ids are assigned and
   never reused, `PATCH` is a shallow merge, there is no validation beyond
   "is a JSON object". Good enough to drive a UI, not a contract test.
@@ -258,7 +273,12 @@ Rejected, see non-goals.
 
 ## What would reopen this
 
-Any one of:
+ADR-0004's own reopen condition (the state-in-the-mock choice is right only for
+one dev, one machine, no shared URL, no editor and no AI) is **not met**: laqi
+has all three, so this ADR does not move any state into the mock file and does
+not reopen that decision. It only adds a separate kind of state, held in memory.
+
+This ADR itself reopens on any one of:
 
 1. A user runs parallel tests, or shares a URL, against opted-in collections
    and hits the shared-dataset cost. Then add the session header.

@@ -1,8 +1,8 @@
 ---
-title: Plan 18 — Proxy unmatched routes to a real API
+title: Plan 20 — Proxy unmatched routes to a real API
 ---
 
-# Plan 18 — Proxy unmatched routes to a real API
+# Plan 20 — Proxy unmatched routes to a real API
 
 **Date:** 2026-12-04
 **Status:** Proposed. Nothing in this plan is implemented. It depends on
@@ -98,10 +98,10 @@ header.
   (a later plan, with its own ADR: redaction, naming, where the files go).
 - Per-prefix upstreams, body rewriting, cookie rewriting, WebSocket and SSE
   proxying, custom CA bundles, upstream behind a corporate proxy.
-- The Plan 16 request log. If
-  [Plan 16](/plans/2026-12-04-16-request-log-over-mcp/) lands first, task 6
+- The Plan 18 request log. If
+  [Plan 18](/plans/2026-12-04-18-request-log-over-mcp/) lands first, task 6
   adds `proxied` and `upstream` to its entry shape; if this plan lands first,
-  Plan 16 inherits the two fields.
+  Plan 18 inherits the two fields.
 
 ## Background an implementer needs
 
@@ -397,7 +397,7 @@ no process or port open.
   endpoint to open), and its resolved column reads `proxied → api.example.com`
   (`resolvedText` in `log.ts`). Status colouring is unchanged (a proxied 500 is
   still red).
-- If Plan 16 has landed, its `RequestLogEntry` carries the same two fields.
+- If Plan 18 has landed, its `RequestLogEntry` carries the same two fields.
 
 **Tests that prove it.** `log.test.ts`: a proxied event maps to an entry with
 `proxied` and the resolved text; `RequestLog` component test: a proxied row has

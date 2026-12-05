@@ -1,8 +1,8 @@
 ---
-title: "Plan 17 — Mini state: resettable collections"
+title: "Plan 19 — Mini state: resettable collections"
 ---
 
-# Plan 17 — Mini state: resettable collections
+# Plan 19 — Mini state: resettable collections
 
 **Date:** 2026-12-04
 **Status:** Proposed. Nothing in this plan is implemented. It depends on
@@ -181,6 +181,7 @@ MCP alike, never live in one and dead in another.
   string, unique within the array. Otherwise an error naming the index.
 - The collection's route paths must agree: every member path starts with the
   list endpoint's path (`/todos`, `/todos/:id`); a mismatch is an error.
+- Every error message names the endpoint id it concerns (`"POST /todos": ...`), because task 6 repairs by id.
 - Errors carry `file` and `line` like every other `LoadError`; every member of
   an invalid collection is in `unserved` and is removed from the route table,
   the same way duplicate routes are (neither served, error band shows why).
@@ -377,6 +378,20 @@ no collection, the existing code path runs untouched.
   field. Every other call of `updateEndpointInFile` in `Project` is checked the
   same way in this task (`grep -n updateEndpointInFile packages/core/src`).
 - `Project.createEndpoint` accepts `collection`.
+- **An invalid collection stays repairable by id.** Verified against the current
+  code: `Project.updateEndpoint`, `deleteEndpoint` and `scaffoldResponses` look
+  the endpoint up in `this.load().byId`, which is built from the route table
+  (`buildRouteTable` in `route-table.ts`), and task 2 removes the members of an
+  invalid collection from that table. Left as written, `update_endpoint(id,
+collection: null)` would answer "unknown endpoint" for exactly the endpoints
+  it is meant to fix. So `Project.load` builds `byId` from the endpoints
+  **before** the collection removal: unserved members are not in `endpoints`
+  (not served, not listed as live) but stay in `byId`, so
+  `update_endpoint(id, collection: null)` and `delete_endpoint(id)` reach them
+  and the next load clears the error. `createEndpoint`'s "already exists" check
+  uses the same map, so a member id cannot be recreated by accident. Every
+  collection load error names the endpoint id it concerns (task 2), so the
+  agent knows which id to pass.
 - MCP: `create_endpoint` and `update_endpoint` accept an optional `collection`
   (`string`, or `null` on `update_endpoint` to remove it), described as "opt this
   endpoint in to an in-memory collection; see list_endpoints". `reset_state`'s
@@ -389,6 +404,11 @@ no collection, the existing code path runs untouched.
 
 **Tests that prove it.**
 
+- `project.test.ts`: with a collection that has no list endpoint (one `POST /todos`
+  member), `updateEndpoint("POST /todos", { ..., collection: null })` succeeds
+  and the next load has no collection error; `deleteEndpoint` on a member of an
+  invalid collection also succeeds; the member is absent from `listEndpoints`
+  until repaired.
 - `project.test.ts`: `resetState` writes a token different from the previous one on every call, and
   fails with that message when the write did not land (hold the state lock in the
   test);

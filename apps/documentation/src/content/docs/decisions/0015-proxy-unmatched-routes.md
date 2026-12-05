@@ -6,7 +6,7 @@ title: ADR-0015 — Unmatched routes can be proxied to a real API, opt-in
 
 **Status:** Proposed
 **Date:** 2026-12-04
-**Implemented by:** [Plan 18](/plans/2026-12-04-18-proxy-unmatched-routes/); not yet implemented.
+**Implemented by:** [Plan 20](/plans/2026-12-04-20-proxy-unmatched-routes/); not yet implemented.
 
 ## Context
 
