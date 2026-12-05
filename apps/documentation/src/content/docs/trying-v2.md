@@ -245,8 +245,17 @@ without opening the panel at all.
 
 ## 7. Public URL
 
-Needs [`cloudflared`](https://github.com/cloudflare/cloudflared) on your PATH
-(`brew install cloudflared` — no account, no login):
+Needs [`cloudflared`](https://github.com/cloudflare/cloudflared) — no account,
+no login. If it is missing and you are at a terminal, laqi asks
+`cloudflared is required for --share. Install it now? [Y/n]`. On yes it runs
+`brew install cloudflared` (macOS, if `brew` exists) or
+`winget install --id Cloudflare.cloudflared` (Windows). On Linux it needs no
+`sudo`: it downloads the official release binary from
+`https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-<amd64|arm64>`
+to `~/.cache/laqi/bin/cloudflared` (or `$XDG_CACHE_HOME/laqi/bin/cloudflared`)
+and finds it there on later runs. On no, or if the install fails, laqi prints
+the command for your platform and exits with code 1. Without a terminal (CI,
+MCP) it never asks or installs.
 
 ```bash
 laqi --share
@@ -320,6 +329,7 @@ laqi migrate             # writes it
   not have this problem).
 - **A broken mock file** does not take the server down: the rest keeps being
   served, and the panel shows a red band with the file, line and cause.
-- **`--share` asks for cloudflared** → the error message carries the install
-  command for each platform.
+- **`--share` asks for cloudflared** → in a terminal it offers to install
+  it; otherwise the error message carries the install command for your
+  platform.
 - **The port is in use** → `laqi start --port 8001`.

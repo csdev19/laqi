@@ -57,6 +57,9 @@ function endpoint(partial: Partial<Endpoint> & Pick<Endpoint, 'id' | 'method' | 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // The detail pane's endpoint lives in the URL, and jsdom keeps one window
+  // for the whole file: a detail a test opened would still be open in the next.
+  window.history.replaceState(null, '', '/__laqi')
   endpoints = [
     endpoint({ id: 'GET /users', method: 'GET', path: '/users', description: 'the people' }),
     endpoint({ id: 'POST /orders', method: 'POST', path: '/orders' }),
@@ -109,7 +112,7 @@ describe('endpoint list', () => {
 
   it('reads layer "default" on an untouched row', async () => {
     await renderApp()
-    expect(within(rowFor('/users')).getByText('default')).toBeTruthy()
+    expect(within(rowFor('/users')).getByText('Live · default')).toBeTruthy()
   })
 })
 
@@ -123,7 +126,7 @@ describe('flipping a response', () => {
       scenario: null,
       overrides: { 'GET /users': 'boom' },
     })
-    await waitFor(() => expect(within(rowFor('/users')).getByText('state')).toBeTruthy())
+    await waitFor(() => expect(within(rowFor('/users')).getByText('Live · state')).toBeTruthy())
   })
 
   it('removes the override when the file default is clicked back', async () => {
@@ -154,7 +157,7 @@ describe('scenarios', () => {
     await waitFor(() =>
       expect(putState).toHaveBeenCalledWith({ scenario: 'checkout-broken', overrides: {} }),
     )
-    await waitFor(() => expect(within(rowFor('/orders')).getByText('scenario')).toBeTruthy())
+    await waitFor(() => expect(within(rowFor('/orders')).getByText('Live · scenario')).toBeTruthy())
   })
 
   it('deactivates it when clicked again', async () => {
@@ -186,7 +189,7 @@ describe('scenarios', () => {
   it('lets a per-endpoint override beat the active scenario', async () => {
     state = { scenario: 'checkout-broken', overrides: { 'POST /orders': 'ok' } }
     await renderApp()
-    expect(within(rowFor('/orders')).getByText('state')).toBeTruthy()
+    expect(within(rowFor('/orders')).getByText('Live · state')).toBeTruthy()
   })
 })
 
@@ -531,6 +534,85 @@ describe('endpoint detail', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete endpoint' }))
 
     await waitFor(() => expect(deleteEndpoint).toHaveBeenCalledWith('GET /users'))
+  })
+})
+
+/** jsdom traverses history asynchronously; the popstate lands a tick later. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe('deep link', () => {
+  it('puts the open endpoint in the URL, with its path readable', async () => {
+    await renderApp()
+    fireEvent.click(screen.getByRole('button', { name: '/users' }))
+    await screen.findByLabelText('response body')
+
+    expect(window.location.pathname + window.location.search).toBe('/__laqi?endpoint=GET%20/users')
+  })
+
+  it('lands on the endpoint the URL names, as a reload or a shared link would', async () => {
+    window.history.replaceState(null, '', '/__laqi?endpoint=POST%20/orders')
+    render(<App />)
+
+    expect(await screen.findByLabelText('response body')).toBeTruthy()
+    expect(screen.getByText('/orders')).toBeTruthy()
+    expect(screen.queryByLabelText('filter')).toBeNull()
+  })
+
+  it('falls back to the list when the URL names an endpoint the project does not have', async () => {
+    window.history.replaceState(null, '', '/__laqi?endpoint=GET%20/nowhere')
+    await renderApp()
+
+    expect(screen.getByLabelText('filter')).toBeTruthy()
+    expect(screen.queryByLabelText('response body')).toBeNull()
+  })
+
+  it('keeps the list keys working when the URL names an endpoint that does not exist', async () => {
+    window.history.replaceState(null, '', '/__laqi?endpoint=GET%20/nowhere')
+    await renderApp()
+
+    fireEvent.keyDown(window, { key: 'p' })
+
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy()
+  })
+
+  it("returns to the list on the browser's Back", async () => {
+    await renderApp()
+    fireEvent.click(screen.getByRole('button', { name: '/users' }))
+    await screen.findByLabelText('response body')
+
+    window.history.back()
+    await settle()
+
+    await waitFor(() => expect(screen.queryByLabelText('response body')).toBeNull())
+    expect(window.location.search).toBe('')
+
+    window.history.forward()
+    await settle()
+    expect(await screen.findByLabelText('response body')).toBeTruthy()
+  })
+
+  it('drops the endpoint from the URL when the panel goes back by itself', async () => {
+    await renderApp()
+    fireEvent.click(screen.getByRole('button', { name: '/users' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Endpoints \(esc\)/ }))
+
+    await waitFor(() => expect(screen.queryByLabelText('response body')).toBeNull())
+    expect(window.location.pathname + window.location.search).toBe('/__laqi')
+  })
+
+  it('adds no history entry when jumping to the endpoint already open', async () => {
+    await renderApp()
+    fireEvent.click(screen.getByRole('button', { name: '/users' }))
+    await screen.findByLabelText('response body')
+    const length = window.history.length
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.change(await screen.findByLabelText('command'), { target: { value: 'users' } })
+    fireEvent.keyDown(screen.getByLabelText('command'), { key: 'Enter', ctrlKey: true })
+
+    await waitFor(() => expect(screen.queryByLabelText('command')).toBeNull())
+    expect(putState).not.toHaveBeenCalled()
+    expect(window.history.length).toBe(length)
   })
 })
 

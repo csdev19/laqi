@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import type { ChildProcess } from 'node:child_process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CLOUDFLARED_MISSING, createCloudflaredProvider, type Spawner } from './tunnel'
+import { cloudflaredMissing, createCloudflaredProvider, type Spawner } from './tunnel'
 
 /** A fake cloudflared: the same events, without the binary. */
 class FakeChild extends EventEmitter {
@@ -49,30 +49,31 @@ const BANNER = `
 
 describe('unavailable', () => {
   it('is null when cloudflared answers --version', async () => {
-    const provider = createCloudflaredProvider({ spawner: fakeSpawner() })
+    const provider = createCloudflaredProvider({ spawner: fakeSpawner(), cachedBinary: null })
     const check = provider.unavailable()
     children[0]!.emit('exit', 0)
     await expect(check).resolves.toBeNull()
   })
 
   it('explains how to install it when the binary is missing', async () => {
-    const provider = createCloudflaredProvider({ spawner: fakeSpawner() })
+    const provider = createCloudflaredProvider({ spawner: fakeSpawner(), cachedBinary: null })
     const check = provider.unavailable()
     children[0]!.emit('error', new Error('ENOENT'))
-    await expect(check).resolves.toBe(CLOUDFLARED_MISSING)
+    await expect(check).resolves.toBe(cloudflaredMissing(process.platform))
   })
 
   it('treats a non-zero exit as unavailable too', async () => {
-    const provider = createCloudflaredProvider({ spawner: fakeSpawner() })
+    const provider = createCloudflaredProvider({ spawner: fakeSpawner(), cachedBinary: null })
     const check = provider.unavailable()
     children[0]!.emit('exit', 127)
-    await expect(check).resolves.toBe(CLOUDFLARED_MISSING)
+    await expect(check).resolves.toBe(cloudflaredMissing(process.platform))
   })
 
-  it('names the install command for each platform', () => {
-    expect(CLOUDFLARED_MISSING).toContain('brew install cloudflared')
-    expect(CLOUDFLARED_MISSING).toContain('winget')
-    expect(CLOUDFLARED_MISSING).toContain('github.com/cloudflare/cloudflared')
+  it('names only the install command of the current platform', () => {
+    expect(cloudflaredMissing('darwin')).toContain('brew install cloudflared')
+    expect(cloudflaredMissing('darwin')).not.toContain('winget')
+    expect(cloudflaredMissing('win32')).toContain('winget install --id Cloudflare.cloudflared')
+    expect(cloudflaredMissing('linux')).toContain('github.com/cloudflare/cloudflared')
   })
 })
 
@@ -204,5 +205,130 @@ describe('the child process keeps draining', () => {
     // anything or resolve again.
     for (let i = 0; i < 500; i++) children[0]!.stderr.write(`heartbeat ${i}\n`)
     expect(tunnel.url).toBe('https://shy-forest-1234.trycloudflare.com')
+  })
+})
+
+describe('install flow', () => {
+  /** Spawner whose probes answer per command: a map of command -> exit code or 'error'. */
+  function probing(answers: Record<string, number | 'error'>): Spawner {
+    return (command, args) => {
+      calls.push({ command, args })
+      const child = new FakeChild()
+      children.push(child)
+      const answer = answers[command] ?? 'error'
+      if (args[0] !== '--version') return child as unknown as ChildProcess
+      setImmediate(() =>
+        answer === 'error' ? child.emit('error', new Error('ENOENT')) : child.emit('exit', answer),
+      )
+      return child as unknown as ChildProcess
+    }
+  }
+
+  it('does not offer an install when cloudflared is on PATH', async () => {
+    const installer = vi.fn()
+    const provider = createCloudflaredProvider({
+      spawner: probing({ cloudflared: 0 }),
+      installer,
+      cachedBinary: null,
+    })
+    await expect(provider.unavailable()).resolves.toBeNull()
+    expect(installer).not.toHaveBeenCalled()
+  })
+
+  it('uses the binary cached by a previous install, without asking again', async () => {
+    const installer = vi.fn()
+    const provider = createCloudflaredProvider({
+      spawner: probing({ '/cache/laqi/bin/cloudflared': 0 }),
+      installer,
+      cachedBinary: '/cache/laqi/bin/cloudflared',
+    })
+    await expect(provider.unavailable()).resolves.toBeNull()
+    expect(installer).not.toHaveBeenCalled()
+
+    const starting = provider.start({ port: 8000 })
+    await new Promise((r) => setImmediate(r))
+    expect(calls.at(-1)!.command).toBe('/cache/laqi/bin/cloudflared')
+    children.at(-1)!.stderr.write(BANNER)
+    await starting
+  })
+
+  it('continues with the installed binary after a yes', async () => {
+    const installer = vi.fn(async () => ({ installed: true as const, binary: '/cache/cf' }))
+    const provider = createCloudflaredProvider({
+      spawner: probing({ '/cache/cf': 0 }),
+      installer,
+      cachedBinary: null,
+    })
+    await expect(provider.unavailable()).resolves.toBeNull()
+    expect(installer).toHaveBeenCalledOnce()
+  })
+
+  it('prints the manual command when the person declines', async () => {
+    const installer = vi.fn(async () => ({ installed: false as const, reason: null }))
+    const provider = createCloudflaredProvider({
+      spawner: probing({}),
+      installer,
+      platform: 'darwin',
+      cachedBinary: null,
+    })
+    await expect(provider.unavailable()).resolves.toBe(cloudflaredMissing('darwin'))
+  })
+
+  it('reports why a failed install failed, plus the manual command', async () => {
+    const provider = createCloudflaredProvider({
+      spawner: probing({}),
+      installer: async () => ({ installed: false, reason: 'brew exited with code 1' }),
+      platform: 'darwin',
+      cachedBinary: null,
+    })
+    const message = await provider.unavailable()
+    expect(message).toContain('brew exited with code 1')
+    expect(message).toContain('brew install cloudflared')
+  })
+
+  it('never installs without an installer (non-TTY)', async () => {
+    const provider = createCloudflaredProvider({
+      spawner: probing({}),
+      platform: 'win32',
+      cachedBinary: null,
+    })
+    await expect(provider.unavailable()).resolves.toBe(cloudflaredMissing('win32'))
+  })
+})
+
+describe('install that this terminal cannot see yet', () => {
+  it('says to open a new terminal instead of repeating the install command', async () => {
+    const provider = createCloudflaredProvider({
+      spawner: (command, args) => {
+        const child = new FakeChild()
+        if (args[0] === '--version') setImmediate(() => child.emit('error', new Error('ENOENT')))
+        void command
+        return child as unknown as ChildProcess
+      },
+      installer: async () => ({ installed: true, binary: 'cloudflared' }),
+      platform: 'win32',
+      cachedBinary: null,
+    })
+    const message = await provider.unavailable()
+    expect(message).toContain('Open a new terminal')
+    expect(message).not.toContain('winget')
+  })
+})
+
+describe('a downloaded binary that will not run', () => {
+  it('reports the failure and the manual way, not a new terminal', async () => {
+    const provider = createCloudflaredProvider({
+      spawner: () => {
+        const child = new FakeChild()
+        setImmediate(() => child.emit('exit', 126))
+        return child as unknown as ChildProcess
+      },
+      installer: async () => ({ installed: true, binary: '/cache/cf' }),
+      platform: 'linux',
+      cachedBinary: null,
+    })
+    const message = await provider.unavailable()
+    expect(message).toContain('would not run')
+    expect(message).not.toContain('new terminal')
   })
 })

@@ -96,7 +96,10 @@ export function createMockApp(runtime: MockRuntime): Hono {
     '*',
     cors({
       origin: runtime.cors === '*' ? '*' : runtime.cors,
-      allowHeaders: ['Content-Type', 'Authorization', RESPONSE_HEADER, SCENARIO_HEADER],
+      // No fixed allowlist: with `allowHeaders` unset, hono reflects the
+      // preflight's Access-Control-Request-Headers and adds the matching
+      // `Vary`, so a frontend's own headers (x-api-key, accept-language, and
+      // the laqi selectors) are never rejected by the mock surface.
       exposeHeaders: [RESOLVED_HEADER],
     }),
   )

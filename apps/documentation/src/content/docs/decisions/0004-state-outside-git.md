@@ -4,8 +4,14 @@ title: ADR-0004 — Active state is not tracked
 
 # ADR-0004 — Active state is not tracked
 
-**Status:** Accepted
+**Status:** Accepted — amendment proposed by [ADR-0014](/decisions/0014-mini-state-collections/) (Proposed)
 **Date:** 2026-08-24
+
+> **Note:** [ADR-0014](/decisions/0014-mini-state-collections/) (Proposed)
+> proposes an amendment: in-memory collections, a kind of state this ADR's
+> alternatives rejected ("in-memory only, without persisting"). The amendment
+> becomes effective only when ADR-0014 is Accepted. Until then, and for the
+> active-response state this ADR is about, everything below stands.
 
 ## Context
 
