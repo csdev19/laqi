@@ -590,6 +590,25 @@ describe('generation through a live server', () => {
     expect(code).toContain('name')
   })
 
+  // Plan 6 audit, finding 8: this used to be a 200 with `code: ""`, and the
+  // panel's Copy types put that empty string on the clipboard.
+  it('400s types for a `[]` body with a message, rather than printing an empty string', async ({
+    lab,
+  }) => {
+    lab.writeMocks({
+      'GET /todos': { default: 'ok', responses: { ok: { status: 200, body: [] } } },
+    })
+    await lab.start()
+
+    const res = await lab.get(
+      `/__laqi/api/endpoints/${encodeURIComponent('GET /todos')}/types?response=ok`,
+    )
+    expect(res.status).toBe(400)
+    const { message } = (await res.json()) as { message: string }
+    expect(message).toMatch(/printed no declaration for Todos/)
+    expect(message).toMatch(/empty array/)
+  })
+
   it('404s types for an endpoint or response that does not exist', async ({ lab }) => {
     lab.writeMocks({ 'GET /x': { default: 'ok', responses: { ok: { status: 200 } } } })
     await lab.start()
