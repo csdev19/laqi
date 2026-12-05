@@ -41,24 +41,26 @@ word.
 
 **String fields:**
 
-| Field name pattern                                         | Produces                           |
-| ---------------------------------------------------------- | ---------------------------------- |
-| ends in `_at`/`At`, or contains `date`/`time`              | a recent ISO date                  |
-| contains `email`                                           | an email address                   |
-| exactly `username`                                         | a username                         |
-| exactly `filename`                                         | a filename with a `.txt` extension |
-| `name`, `firstName`, `lastName`, `fullName`, `displayName` | a person's full name               |
-| contains `phone`                                           | a phone number                     |
-| contains `avatar`, `image`, `photo`                        | an image URL                       |
-| contains `url`, `link`                                     | a URL                              |
-| contains `city`                                            | a city name                        |
-| contains `street`, `address`                               | a street address                   |
-| contains `country`                                         | a country name                     |
-| contains `zip`, `postal`                                   | a zip code                         |
-| contains `uuid`, `guid`                                    | a UUID                             |
-| contains `description`, `bio`, `summary`                   | a sentence                         |
-| contains `title`                                           | three lorem-ipsum words            |
-| anything else                                              | two lorem-ipsum words              |
+| Field name pattern                            | Produces                           |
+| --------------------------------------------- | ---------------------------------- |
+| ends in `_at`/`At`, or contains `date`/`time` | a recent ISO date                  |
+| contains `email`                              | an email address                   |
+| exactly `username`                            | a username                         |
+| exactly `filename`                            | a filename with a `.txt` extension |
+| `name`, `fullName`, `displayName`             | a person's full name               |
+| `firstName`, `givenName`, `forename`          | a given name                       |
+| `lastName`, `surname`, `familyName`           | a family name                      |
+| contains `phone`                              | a phone number                     |
+| contains `avatar`, `image`, `photo`           | an image URL                       |
+| contains `url`, `link`                        | a URL                              |
+| contains `city`                               | a city name                        |
+| contains `street`, `address`                  | a street address                   |
+| contains `country`                            | a country name                     |
+| contains `zip`, `postal`                      | a zip code                         |
+| contains `uuid`, `guid`                       | a UUID                             |
+| contains `description`, `bio`, `summary`      | a sentence                         |
+| contains `title`                              | three lorem-ipsum words            |
+| anything else                                 | two lorem-ipsum words              |
 
 **Number and integer fields:**
 
@@ -73,7 +75,7 @@ word.
 
 Field-name matching is word-aware, not a raw substring test — `candidate`
 does not match `date` (the letters are buried mid-word), and `userName`
-matches the person-name rule before the generic fallback because `name`
+matches the full-name rule before the generic fallback because `name`
 is a whole word inside it.
 
 Every other JSON type generates directly from its shape: `boolean`,
