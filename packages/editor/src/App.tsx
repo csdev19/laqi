@@ -12,6 +12,7 @@ import { RequestLog } from './components/RequestLog'
 import { ScenarioStrip } from './components/ScenarioStrip'
 import { ShareBand } from './components/ShareBand'
 import { WarningBand } from './components/WarningBand'
+import { useEndpointLocation } from './hooks/useEndpointLocation'
 import { useEvents } from './hooks/useEvents'
 import { appendLog, toLogEntry } from './log'
 import { isDirty, overriddenCount, overridesAfterChipClick } from './resolve'
@@ -32,7 +33,8 @@ export function App() {
   const seq = useRef(0)
 
   const [filter, setFilter] = useState('')
-  const [detailId, setDetailId] = useState<string | null>(null)
+  // Lives in the URL, not in memory: see useEndpointLocation.
+  const [detailId, setDetailId] = useEndpointLocation()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [creating, setCreating] = useState(false)
 
@@ -348,6 +350,9 @@ export function App() {
   // esc always means "one level up", in a predictable order:
   // palette → create → detail.
   useEffect(() => {
+    // An id in the URL that names no endpoint shows the list, so the list's
+    // keys must keep working.
+    const detailOpen = detailId !== null && endpoints.some((endpoint) => endpoint.id === detailId)
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
@@ -372,14 +377,14 @@ export function App() {
       if (event.key === '/') {
         event.preventDefault()
         filterRef.current?.focus()
-      } else if (event.key === 'p' && !detailId) {
+      } else if (event.key === 'p' && !detailOpen) {
         setPaused((current) => !current)
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [paletteOpen, creating, detailId])
+  }, [paletteOpen, creating, detailId, endpoints])
 
   const detail = detailId ? endpoints.find((endpoint) => endpoint.id === detailId) : undefined
   const shown = filterEndpoints(endpoints, filter)
