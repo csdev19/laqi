@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.2.0](https://github.com/csdev19/laqi/compare/v2.1.0...v2.2.0) (2026-12-05)
+
+
+### Features
+
+* **cli:** offer to install cloudflared for --share ([#101](https://github.com/csdev19/laqi/issues/101)) ([5ee7542](https://github.com/csdev19/laqi/commit/5ee7542d565bcf01a7943e47bae33159a2071098))
+* **video:** Remotion intro video with a procedural soundtrack ([#97](https://github.com/csdev19/laqi/issues/97)) ([6f5b92a](https://github.com/csdev19/laqi/commit/6f5b92aa682ca7261f8e1ca31a2d5ea9f9d01433))
+
+
+### Bug Fixes
+
+* **core:** refuse a generated body whose evidence is missing or not its own ([#94](https://github.com/csdev19/laqi/issues/94)) ([fb51f78](https://github.com/csdev19/laqi/commit/fb51f78eccf733baa79f614dcaeda16f5c4e8d63))
+* **editor:** make saved and live response state unambiguous ([#66](https://github.com/csdev19/laqi/issues/66)) ([4760125](https://github.com/csdev19/laqi/commit/47601251cf223646f4706c479dd67a425d170462))
+* first-run papercuts (CORS preflight, empty folder, init routes in docs) ([#100](https://github.com/csdev19/laqi/issues/100)) ([8d9c156](https://github.com/csdev19/laqi/commit/8d9c1565577184a11929eaac3ef33c0558cff6a7))
+* **generate:** answer as soon as the module loader has a verdict ([#92](https://github.com/csdev19/laqi/issues/92)) ([f77f900](https://github.com/csdev19/laqi/commit/f77f9006a978dc2fece495ca3ffe4d1c41972368))
+* report the real version over MCP, and keep OpenAPI integer formats in range ([#78](https://github.com/csdev19/laqi/issues/78)) ([dbce30c](https://github.com/csdev19/laqi/commit/dbce30cbb3684d3f5988b689fefb330ae4551785))
+
 ## [2.1.0](https://github.com/csdev19/laqi/compare/v2.0.1...v2.1.0) (2026-10-06)
 
 
