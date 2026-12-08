@@ -161,8 +161,8 @@ module's `src/debug/AndroidManifest.xml`; it must not ship in release builds.
 - **Read:** `apps/site/src/content/docs/docs/panel.md:155-180`,
   `apps/site/src/content/docs/docs/ai-agents.md:60-110`,
   `apps/site/src/content/docs/docs/data-generators.md:85-126`
-- **TDD first:** Write the address table and both snippets first, then the site
-  build; it fails on a malformed snippet and passes once they are valid XML.
+- **TDD first:** No code test: U5's linkinator run and a read of both snippets
+  against the address table are the check.
 - **Edit:** Add the five sections and snippets under
   `## Contracts and exact page content`.
 - **Check:** `bun run build --filter=@laqi/site` → exit `0`.

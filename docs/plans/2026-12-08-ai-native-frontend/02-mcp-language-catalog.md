@@ -123,8 +123,9 @@ The handler passes `{ typesOnly, ...options }` to `exportTypes` as the third
 argument and to `printTypes` in the no-schema branch. Success returns two
 blocks in this order:
 
-1. `{ type: 'text', text: [origin, ...notes].join('\n') }`: one line when there
-   are no notes, since `origin` always exists (`server.ts:352-356`).
+1. `{ type: 'text', text: [origin, ...notes].join('\n') }`, where `notes`
+   is today's diagnostics mapped to `<kind>: <message>`; one line when it is
+   empty, since `origin` always exists (`server.ts:352-356`).
 2. `{ type: 'text', text: printed.code }`.
 
 An error keeps today's single block, `isError: true`.
@@ -135,7 +136,6 @@ An error keeps today's single block, `isError: true`.
 | ------------------------------------ | ------------------------------------------------------- |
 | `lang: "schema"`                     | Block 2 passes `JSON.parse`; block 1 carries the origin |
 | No diagnostics                       | Two blocks: origin only, then code                      |
-| `packageName: "Com.Acme"`            | The SDK rejects the call before the handler runs        |
 | Existing call with only `endpointId` | Code still returned, now as two blocks                  |
 
 ### Existing code to reuse
@@ -161,7 +161,7 @@ An error keeps today's single block, `isError: true`.
   `packages/generate/src/print-types.ts:163-178`,
   `packages/generate/src/export-types.test.ts:6-13`
 - **TDD first:** `const { languages } = await capabilities()`, then assert 27
-  entries, `swift.preset.sendable === true` and Kotlin `framework` values
+  entries, `swift.preset.swift?.sendable === true` and Kotlin `framework` values
   `['kotlinx', 'jackson', 'klaxon']`; confirm it fails without `languages`.
 - **Edit:** Create `languages.ts` (type, `OPTION_CATALOG`, `catalog(names)`
   using issue `01`'s `NATIVE_PRESETS`); return it from `capabilitiesEffect`.
@@ -247,4 +247,4 @@ export starts with `//`; after it, all commands exit `0`.
   first; re-read the live file before editing.
 - **Catalog drift:** assert the catalog names equal `supportedLanguages()`, or
   a quicktype upgrade advertises a vanished target. A client reading only
-  `content[0]` sees metadata; the site table must say code is block two.
+  `content[0]` sees metadata; the table must say code is block two.

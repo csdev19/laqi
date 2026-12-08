@@ -103,9 +103,8 @@ can take an endpoint from mock to compiling native client without guessing.
   them.
 - **Diagnostics are warnings:** the Kotlin `java.time` caveat informs, it does
   not fail an export.
-- **Tool count is stated once per file:** site docs and README move from
-  fifteen to sixteen tools in the same change that registers
-  `get_languages`.
+- **Tool count is stated once per file:** the two site pages move from fifteen
+  to sixteen tools, and the README tool list gains `get_languages`.
 - **No production code on the plan branch:** `plan/ai-mobile-native-integration`
   carries only `docs/plans/2026-12-08-ai-native-frontend/`.
 

@@ -122,16 +122,15 @@ example `/properties/createdAt/format`.
 
 ### Edge cases
 
-| Case                                      | Expected behavior                                                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `typesOnly: true` with Swift and options  | Plain output; options ignored; no error                                                             |
-| `lang: "kotlin"` with `options.swift` set | Swift object ignored; Kotlin preset applies                                                         |
-| `swift.accessLevel` cast to `"private"`   | Rejects with `Unknown value private for option access-level`; assert with the value cast `as never` |
-| `kotlin.packageName: "com.acme.api"`      | Output contains `package com.acme.api`                                                              |
-| `dart.copyWith: true`                     | Output contains the quicktype copy-with members                                                     |
-| Root is an array of bare values           | Existing `printed no declaration` error unchanged                                                   |
-| Kotlin schema without a date format       | No `export.kotlin-java-time` diagnostic                                                             |
-| TypeScript export with options            | Byte-identical to HEAD                                                                              |
+| Case                                     | Expected behavior                                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `typesOnly: true` with Swift and options | Plain output; options ignored; no error                                                             |
+| `swift.accessLevel` cast to `"private"`  | Rejects with `Unknown value private for option access-level`; assert with the value cast `as never` |
+| `kotlin.packageName: "com.acme.api"`     | Output contains `package com.acme.api`                                                              |
+| `dart.copyWith: true`                    | Output contains `User copyWith(`                                                                    |
+| Root is an array of bare values          | Existing `printed no declaration` error unchanged                                                   |
+| Kotlin schema without a date format      | No `export.kotlin-java-time` diagnostic                                                             |
+| TypeScript export with options           | Byte-identical to HEAD                                                                              |
 
 ### Existing code to reuse
 
@@ -218,9 +217,10 @@ kotlin: { framework: 'jackson', packageName: 'com.acme.api' } })` asserting
       `factory User.fromJson` and `part 'user.g.dart'`.
 - [ ] **AC4** `typesOnly: true` with Swift emits no `Codable`, no
       `CodingKeys` and no `init(data:)`.
-- [ ] **AC5** Every option in `## Edge cases` is reflected in its output:
-      `swift.accessLevel`, `swift.sendable`, `swift.equatable`,
-      `kotlin.framework`, `kotlin.packageName`, `dart.copyWith`.
+- [ ] **AC5** `accessLevel: "public"` yields `public struct User`,
+      `sendable: false` drops `Sendable`, `equatable: true` yields
+      `Codable, Equatable`, `framework: "jackson"` yields
+      `package com.acme.api`, and `dart.copyWith` yields `User copyWith(`.
 - [ ] **AC6** A Kotlin `date-time` export returns one
       `export.kotlin-java-time` diagnostic, pointer
       `/properties/createdAt/format`.
