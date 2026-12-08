@@ -117,31 +117,31 @@ flowchart LR
   I02 --> I03["03: Native client setup guide"]
 ```
 
-| Wave | Issues | Parallelizable? | Gate before next wave |
-| --- | --- | --- | --- |
-| Wave 1 | `01` | Yes, alone in its wave (it rewrites `print-types.ts`) | `packages/generate` tests, `bun run check-types` and `bun run test` pass |
-| Wave 2 | `02` | No, depends on `01`'s preset table | `packages/mcp` stdio tests and the site content lint pass |
-| Wave 3 | `03` | No, depends on `01` and `02` | Site build and linkinator pass |
+| Wave   | Issues | Parallelizable?                                       | Gate before next wave                                                    |
+| ------ | ------ | ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| Wave 1 | `01`   | Yes, alone in its wave (it rewrites `print-types.ts`) | `packages/generate` tests, `bun run check-types` and `bun run test` pass |
+| Wave 2 | `02`   | No, depends on `01`'s preset table                    | `packages/mcp` stdio tests and the site content lint pass                |
+| Wave 3 | `03`   | No, depends on `01` and `02`                          | Site build and linkinator pass                                           |
 
 ## Issue index
 
-| ID | Issue doc | Priority | Wave | Risk | Depends on | Workers | Outcome | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 01 | [01 — Native codegen presets for Swift, Kotlin and Dart](./01-native-codegen-presets.md) | P0 | Wave 1 | 🟡 Medium | None | Sonnet + Haiku | Native targets emit serializable models by default, with `typesOnly` as the escape hatch | Pending |
-| 02 | [02 — Discoverable language catalog and native options over MCP](./02-mcp-language-catalog.md) | P0 | Wave 2 | 🟡 Medium | 01 | Sonnet + Haiku | `get_languages` lists 27 targets and options; `get_types` returns valid code in its own block | Pending |
-| 03 | [03 — Native client setup guide and AI setup prompt](./03-native-client-setup.md) | P1 | Wave 3 | 🟢 Low | 01, 02 | Sonnet + Haiku | One page maps iOS, Android and desktop to a reachable address with transport exceptions | Pending |
+| ID  | Issue doc                                                                                      | Priority | Wave   | Risk      | Depends on | Workers        | Outcome                                                                                       | Status  |
+| --- | ---------------------------------------------------------------------------------------------- | -------- | ------ | --------- | ---------- | -------------- | --------------------------------------------------------------------------------------------- | ------- |
+| 01  | [01 — Native codegen presets for Swift, Kotlin and Dart](./01-native-codegen-presets.md)       | P0       | Wave 1 | 🟡 Medium | None       | Sonnet + Haiku | Native targets emit serializable models by default, with `typesOnly` as the escape hatch      | Pending |
+| 02  | [02 — Discoverable language catalog and native options over MCP](./02-mcp-language-catalog.md) | P0       | Wave 2 | 🟡 Medium | 01         | Sonnet + Haiku | `get_languages` lists 27 targets and options; `get_types` returns valid code in its own block | Pending |
+| 03  | [03 — Native client setup guide and AI setup prompt](./03-native-client-setup.md)              | P1       | Wave 3 | 🟢 Low    | 01, 02     | Sonnet + Haiku | One page maps iOS, Android and desktop to a reachable address with transport exceptions       | Pending |
 
 ## Decisions for owner review
 
 Decisions marked `review-in-PR` across the issue docs. Approve or veto in PR
 comments before starting execution; the default applies if uncontested.
 
-| Issue | Decision | Default choice | Alternative | Owner call |
-| --- | --- | --- | --- | --- |
-| 01 | Native target defaults | Serializable models for Swift, Kotlin and Dart; every other target unchanged | Plain types plus an opt-in flag | [ ] Confirm default / comment to change |
-| 01 | Kotlin package name | `laqi.generated` | `quicktype`, which leaks the generator name | [ ] Confirm default / comment to change |
-| 02 | Catalog tool shape | `get_languages`, static allowlist in `@laqi/generate` | `get_capabilities` exposing every quicktype option | [ ] Confirm default / comment to change |
-| 03 | Physical-device guidance | `--share` on untrusted networks, `--host 0.0.0.0` on a trusted LAN | Always `--host`, which serves unauthenticated mocks | [ ] Confirm default / comment to change |
+| Issue | Decision                 | Default choice                                                               | Alternative                                         | Owner call                              |
+| ----- | ------------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------- | --------------------------------------- |
+| 01    | Native target defaults   | Serializable models for Swift, Kotlin and Dart; every other target unchanged | Plain types plus an opt-in flag                     | [ ] Confirm default / comment to change |
+| 01    | Kotlin package name      | `laqi.generated`                                                             | `quicktype`, which leaks the generator name         | [ ] Confirm default / comment to change |
+| 02    | Catalog tool shape       | `get_languages`, static allowlist in `@laqi/generate`                        | `get_capabilities` exposing every quicktype option  | [ ] Confirm default / comment to change |
+| 03    | Physical-device guidance | `--share` on untrusted networks, `--host 0.0.0.0` on a trusted LAN           | Always `--host`, which serves unauthenticated mocks | [ ] Confirm default / comment to change |
 
 ## Execution prompt
 

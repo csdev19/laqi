@@ -1,16 +1,16 @@
 # 03 — Native client setup guide and AI setup prompt
 
-| Field | Value |
-| --- | --- |
-| **ID** | `03` |
-| **Priority** | `P1` |
-| **Wave** | `Wave 3` |
-| **Risk** | 🟢 Low |
-| **Depends on** | `01`, `02` |
-| **Blocks** | `None` |
-| **Surface / Evidence** | Requires before+after capture via cs-capture-evidence (laqi.dev native clients page and AI agents page) |
-| **Workers** | `Sonnet medium` (technical accuracy) + `Haiku high` (sidebar and link edits) — Antigravity: `Hydrogen medium` + `Flash` |
-| **Suggested branch** | `docs/native-client-setup` |
+| Field                  | Value                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **ID**                 | `03`                                                                                                                    |
+| **Priority**           | `P1`                                                                                                                    |
+| **Wave**               | `Wave 3`                                                                                                                |
+| **Risk**               | 🟢 Low                                                                                                                  |
+| **Depends on**         | `01`, `02`                                                                                                              |
+| **Blocks**             | `None`                                                                                                                  |
+| **Surface / Evidence** | Requires before+after capture via cs-capture-evidence (laqi.dev native clients page and AI agents page)                 |
+| **Workers**            | `Sonnet medium` (technical accuracy) + `Haiku high` (sidebar and link edits) — Antigravity: `Hydrogen medium` + `Flash` |
+| **Suggested branch**   | `docs/native-client-setup`                                                                                              |
 
 ## Problem & evidence
 
@@ -30,6 +30,10 @@ sets laqi up "successfully" and the app fails at the first request.
 - `apps/site/src/content/docs/docs/data-generators.md:88-100`: lists the 27
   languages without the native presets or options issue `01` adds.
 - `apps/site/astro.config.mjs:57-64`: the sidebar has no native client entry.
+- `apps/cli/src/index.ts:35-41`: `--host` defaults to `127.0.0.1`, `--share`
+  opens a public URL, and `--public` is the only way to drop its bearer token.
+- `apps/cli/src/serve.ts:549-553`: the panel and control plane mount only when
+  the host is loopback, and `/__laqi/*` 404s otherwise.
 
 **Concrete failure:** on an Android project the agent starts laqi on loopback,
 writes `http://127.0.0.1:8000` into the app, and the emulator cannot connect.
@@ -56,14 +60,14 @@ link from `panel.md`.
 
 ### Files to touch
 
-| Action | Path | Responsibility |
-| --- | --- | --- |
-| Create | `apps/site/src/content/docs/docs/native-clients.md` | Platform-to-address table, ATS and cleartext snippets, native types flow |
-| Modify | `apps/site/astro.config.mjs` | Add `docs/native-clients` to the sidebar |
-| Modify | `apps/site/src/content/docs/docs/ai-agents.md` | Setup prompt asks for platform; link the new page |
-| Modify | `README.md` | Same setup prompt change |
-| Modify | `apps/site/src/content/docs/docs/data-generators.md` | Native presets, options and `typesOnly` |
-| Modify | `apps/site/src/content/docs/docs/panel.md` | Link the new page from the sharing section |
+| Action | Path                                                 | Responsibility                                                           |
+| ------ | ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| Create | `apps/site/src/content/docs/docs/native-clients.md`  | Platform-to-address table, ATS and cleartext snippets, native types flow |
+| Modify | `apps/site/astro.config.mjs`                         | Add `docs/native-clients` to the sidebar                                 |
+| Modify | `apps/site/src/content/docs/docs/ai-agents.md`       | Setup prompt asks for platform; link the new page                        |
+| Modify | `README.md`                                          | Same setup prompt change                                                 |
+| Modify | `apps/site/src/content/docs/docs/data-generators.md` | Native presets, options and `typesOnly`                                  |
+| Modify | `apps/site/src/content/docs/docs/panel.md`           | Link the new page from the sharing section                               |
 
 ### Contracts and exact page content
 
@@ -80,13 +84,13 @@ Required sections and exact facts:
 
 1. **Address table** with these rows:
 
-| Client | Address | How laqi starts |
-| --- | --- | --- |
-| iOS simulator | `http://127.0.0.1:8000` | `laqi` |
-| Android emulator | `http://10.0.2.2:8000` | `laqi` |
-| Genymotion | `http://10.0.3.2:8000` | `laqi` |
-| Physical device, same Wi-Fi | `http://LAN_IP:8000` | `laqi --host 0.0.0.0` |
-| Any network | the printed `https://` URL | `laqi --share` |
+| Client                      | Address                    | How laqi starts       |
+| --------------------------- | -------------------------- | --------------------- |
+| iOS simulator               | `http://127.0.0.1:8000`    | `laqi`                |
+| Android emulator            | `http://10.0.2.2:8000`     | `laqi`                |
+| Genymotion                  | `http://10.0.3.2:8000`     | `laqi`                |
+| Physical device, same Wi-Fi | `http://LAN_IP:8000`       | `laqi --host 0.0.0.0` |
+| Any network                 | the printed `https://` URL | `laqi --share`        |
 
 2. **Exposure warnings:** `--host 0.0.0.0` serves unauthenticated mocks to
    every reachable host with no panel or control plane; with `--share` every
@@ -115,8 +119,8 @@ and needs none, and never recommend `NSAllowsArbitraryLoads`.
 </network-security-config>
 ```
 
-Add `android:networkSecurityConfig="@xml/network_security_config"` to the
-debug manifest; it must not ship in release builds.
+Add `android:networkSecurityConfig="@xml/network_security_config"` to the app
+module's `src/debug/AndroidManifest.xml`; it must not ship in release builds.
 
 5. **Desktop and types:** Electron and Tauri use the web address and browser
    CORS; SwiftUI and Compose Desktop use the native presets. `get_types`
@@ -127,32 +131,28 @@ debug manifest; it must not ship in release builds.
 
 ### Edge cases
 
-| Case | Expected behavior |
-| --- | --- |
-| iPhone simulator; physical Android phone | Loopback, no ATS change; for the phone, `--host` or `--share`, never `127.0.0.1` |
-| Reader copies a snippet | ATS keys nest under `NSAppTransportSecurity`; Android domain is `10.0.2.2` |
-| Reader uses Electron or Tauri | Page sends them to the web address, not the native preset |
-| Sidebar link is opened directly | `/docs/native-clients/` builds and resolves |
+| Case                                            | Expected behavior                                                                                           |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| iPhone simulator; Android phone; Electron/Tauri | Loopback; the phone needs `--host` or `--share`, never `127.0.0.1`; desktop web clients use the web address |
 
 ### Existing code to reuse
 
-- `apps/site/src/content/docs/docs/ai-agents.md:70-88`: the existing setup
-  prompt shape to extend, not replace.
+- `apps/site/src/content/docs/docs/ai-agents.md:70-88`: the setup prompt shape
+  to extend, not replace.
 - `apps/site/src/content/docs/docs/panel.md:163-177`: the sharing wording and
   its security claims; link from here instead of duplicating.
-- `apps/site/src/content/docs/docs/data-generators.md:88-100` and
-  `apps/site/astro.config.mjs:47-65`: the language list and sidebar groups to
-  extend.
-- `apps/site/src/content/docs/docs/quick-start.md:1-10`: Starlight frontmatter.
+- `apps/site/src/content/docs/docs/data-generators.md:88-100`,
+  `apps/site/astro.config.mjs:47-65` and
+  `apps/site/src/content/docs/docs/quick-start.md:1-10`: the language list,
+  sidebar groups and Starlight frontmatter.
 
 ## Decisions
 
-| Decision | Chosen | Rejected | Owner | Status |
-| --- | --- | --- | --- | --- |
-| Physical-device default | `--share` for untrusted networks, `--host` for trusted LAN | Always `--host`, which exposes unauthenticated mocks | user | review-in-PR |
-| ATS guidance | `NSAllowsLocalNetworking` only | `NSAllowsArbitraryLoads` | agent-default | settled |
-| Android guidance | Debug-only network security config | `usesCleartextTraffic` in the main manifest | agent-default | settled |
-| Page shape | Sidebar entry under "AI agents"; transport exceptions plus a types flow, no sample app | A top-level group, or per-framework networking tutorials | agent-default | settled |
+| Decision                | Chosen                                                     | Rejected                                             | Owner         | Status       |
+| ----------------------- | ---------------------------------------------------------- | ---------------------------------------------------- | ------------- | ------------ |
+| Physical-device default | `--share` for untrusted networks, `--host` for trusted LAN | Always `--host`, which exposes unauthenticated mocks | user          | review-in-PR |
+| ATS guidance            | `NSAllowsLocalNetworking` only                             | `NSAllowsArbitraryLoads`                             | agent-default | settled      |
+| Android guidance        | Debug-only network security config                         | `usesCleartextTraffic` in the main manifest          | agent-default | settled      |
 
 ## Execution units
 
@@ -161,8 +161,8 @@ debug manifest; it must not ship in release builds.
 - **Read:** `apps/site/src/content/docs/docs/panel.md:155-180`,
   `apps/site/src/content/docs/docs/ai-agents.md:60-110`,
   `apps/site/src/content/docs/docs/data-generators.md:85-126`
-- **TDD first:** Create the page with frontmatter only and run the site build
-  before adding body sections.
+- **TDD first:** Write the address table and both snippets first, then the site
+  build; it fails on a malformed snippet and passes once they are valid XML.
 - **Edit:** Add the five sections and snippets under
   `## Contracts and exact page content`.
 - **Check:** `bun run build --filter=@laqi/site` → exit `0`.
@@ -175,7 +175,7 @@ debug manifest; it must not ship in release builds.
 - **TDD first:** No code test; the link check after the edit is the assertion.
 - **Edit:** Add `{ slug: 'docs/native-clients' }` to the "AI agents" group and
   the sentence `Reaching the mocks from a phone, simulator or desktop app is
-  covered in [Mobile and desktop clients](/docs/native-clients/).` after the
+covered in [Mobile and desktop clients](/docs/native-clients/).` after the
   panel's `--host 0.0.0.0` paragraph.
 - **Check:** `bun scripts/site/content-lint.ts apps/site/src` → exit `0`.
 - **Stop & escalate if:** the cited group or paragraph text differs; return `blocked`.
@@ -186,8 +186,9 @@ debug manifest; it must not ship in release builds.
   `README.md:345-370`
 - **TDD first:** No code test; the prompt text is reviewed verbatim.
 - **Edit:** In both prompts add to step 2, before the loopback claim: `If this
-  project is a mobile or desktop app, ask which platform and target first,
-  then use the address table in /docs/native-clients/ instead of 127.0.0.1.`
+project is a mobile or desktop app, ask which platform and device or
+simulator first, then use the address table in /docs/native-clients/ instead
+of 127.0.0.1.`
 - **Check:** `bun scripts/site/content-lint.ts apps/site/src` → exit `0`.
 - **Stop & escalate if:** either prompt lost the cited loopback sentence; return `blocked`.
 
@@ -208,8 +209,7 @@ debug manifest; it must not ship in release builds.
 
 - **Read:** the branch diff against `AC1` to `AC7`; **Edit:** fix only broken
   links, snippets or contradicted claims; **Check:** `## Verification` exits
-  `0`; **Stop & escalate if:** a claim cannot be verified against README or
-  CLI flags.
+  `0`; **Stop & escalate if:** a claim cannot be verified against the CLI.
 
 ## Acceptance criteria
 
@@ -235,8 +235,8 @@ bun scripts/site/content-lint.ts apps/site/src
 bunx --bun linkinator . --server-root apps/site/dist --recurse --silent --skip "^https://laqi\.dev" --skip "^http://127\.0\.0\.1:8000"
 ```
 
-- **Before fix:** `/docs/native-clients/` and its sidebar entry do not exist.
-- **After fix:** all commands exit `0` and the page links resolve.
+- **Before fix:** the page and its sidebar entry do not exist; after fix all
+  commands exit `0` and the links resolve.
 
 ## Risks & gotchas
 
@@ -246,5 +246,5 @@ bunx --bun linkinator . --server-root apps/site/dist --recurse --silent --skip "
 - **`--host` exposure:** mocks are unauthenticated there; the warning and the
   `--share` alternative are acceptance criteria.
 - **Doc drift:** name the shipped defaults from `01` and `02`, not the planned
-  ones; read the branch first. The Android snippet is debug-only; never
-  suggest a main-manifest `usesCleartextTraffic`.
+  ones. The Android snippet is debug-only; never suggest a main-manifest
+  `usesCleartextTraffic`.
