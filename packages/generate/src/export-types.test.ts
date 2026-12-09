@@ -301,7 +301,7 @@ describe('the language catalog', () => {
   it('lists every target, sorted by display name', async () => {
     const { languages } = await capabilities()
 
-    expect(languages).toHaveLength(27)
+    expect(languages).toHaveLength((await supportedLanguages()).length)
     const names = languages.map((language) => language.displayName)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
   }, 30_000)
@@ -358,7 +358,7 @@ describe('the language catalog', () => {
       (language) => !['swift', 'kotlin', 'dart'].includes(language.name),
     )
 
-    expect(others.length).toBe(24)
+    expect(others.length).toBe((await supportedLanguages()).length - 3)
     for (const language of others) {
       expect(language.preset).toEqual({ typesOnly: true })
       expect(language.options).toEqual([])

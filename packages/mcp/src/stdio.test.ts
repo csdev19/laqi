@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { supportedLanguages } from '@laqi/generate'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const CLI = join(import.meta.dirname, '..', '..', '..', 'apps', 'cli', 'src', 'index.ts')
@@ -380,7 +381,7 @@ describe('laqi mcp over stdio', () => {
     const { languages } = result.json() as {
       languages: { name: string; displayName: string; options: { name: string }[] }[]
     }
-    expect(languages).toHaveLength(27)
+    expect(languages).toHaveLength((await supportedLanguages()).length)
     const kotlin = languages.find((language) => language.name === 'kotlin')
     expect(kotlin?.options.map((option) => option.name)).toEqual(['framework', 'packageName'])
   }, 30_000)
