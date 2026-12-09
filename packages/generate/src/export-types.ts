@@ -122,10 +122,10 @@ function firstTuple(node: unknown, pointer: string): string | undefined {
 }
 
 /** The pointer to the first `format` of `date-time`, `date` or `time`, if the document has one. */
-function firstDateTime(node: unknown, pointer: string): string | undefined {
+function firstDateTime(node: unknown, pointer: string, named = false): string | undefined {
   if (Array.isArray(node)) {
     for (const [index, item] of node.entries()) {
-      const found = firstDateTime(item, `${pointer}/${index}`)
+      const found = firstDateTime(item, `${pointer}/${index}`, named)
       if (found !== undefined) return found
     }
     return undefined
@@ -133,17 +133,25 @@ function firstDateTime(node: unknown, pointer: string): string | undefined {
   if (typeof node !== 'object' || node === null) return undefined
 
   for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
-    if (key === 'format' && typeof value === 'string' && DATE_FORMATS.has(value)) {
+    // Under `properties` and friends the keys are names the author chose, so a
+    // property called `default` or `format` is a schema, not a keyword.
+    if (!named && key === 'format' && typeof value === 'string' && DATE_FORMATS.has(value)) {
       return `${pointer}/format`
     }
     // Data keywords hold instance values, not schema: a `format` in them is data.
-    if (DATA_KEYWORDS.has(key)) continue
-    const found = firstDateTime(value, `${pointer}/${escapePointer(key)}`)
+    if (!named && DATA_KEYWORDS.has(key)) continue
+    const found = firstDateTime(
+      value,
+      `${pointer}/${escapePointer(key)}`,
+      !named && NAMED_MAPS.has(key),
+    )
     if (found !== undefined) return found
   }
   return undefined
 }
 
+/** Keywords whose value maps author-chosen names to schemas. */
+const NAMED_MAPS = new Set(['properties', 'patternProperties', '$defs', 'definitions'])
 const DATA_KEYWORDS = new Set(['examples', 'example', 'default', 'const', 'enum'])
 const DATE_FORMATS = new Set(['date-time', 'date', 'time'])
 

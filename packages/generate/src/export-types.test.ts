@@ -202,6 +202,17 @@ describe('what the exporter cannot express', () => {
       expect((await exportTypes(example, 'kotlin')).diagnostics).toEqual([])
     }, 30_000)
 
+    it('still finds a date field whose property is named like a data keyword', async () => {
+      const named = snapshotOf({
+        type: 'object',
+        properties: { default: { type: 'string', format: 'date-time' } },
+      })
+
+      expect((await exportTypes(named, 'kotlin')).diagnostics[0]?.pointer).toBe(
+        '/properties/default/format',
+      )
+    }, 30_000)
+
     it('also fires for date and time formats, and points at the first one', async () => {
       const day = snapshotOf({
         type: 'object',
