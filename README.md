@@ -350,6 +350,10 @@ tell you to.
      }
    }
 
+   If this project is a mobile or desktop app, ask which platform and device or
+   simulator first, then use the address table in /docs/native-clients/ instead
+   of 127.0.0.1.
+
    Then run `npx laqi init`. It creates a starter `laqi/` folder with an
    example mock API. Start the mock server with `npx laqi` in the background,
    so it keeps running. It listens on

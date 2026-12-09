@@ -118,6 +118,20 @@ Nothing about this is persisted beyond ordinary mock JSON — a pasted
 model is never saved, and generated data lands in your `laqi/` files
 through the same write path the panel's endpoint editor uses.
 
+### Native targets
+
+Swift, Kotlin and Dart print serializable models by default. Swift defaults
+to `Codable` with `CodingKeys`, `Sendable` and an initializer. Kotlin defaults
+to `kotlinx.serialization` with package `laqi.generated`. Dart defaults to
+`json_serializable` (`@JsonSerializable()` with `fromJson`), which needs `build_runner`
+to generate its `.g.dart` part. Kotlin maps date and
+time fields to `java.time` types, which need Android API 26+ or core library
+desugaring.
+
+`get_languages` lists the options each language accepts, and `typesOnly: true`
+restores plain declarations. For how the models reach a device, see
+[Mobile and desktop clients](/docs/native-clients/).
+
 ## From an AI agent
 
 Both directions are MCP tools — `generate_data` and `get_types` — so an
