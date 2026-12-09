@@ -193,6 +193,15 @@ describe('what the exporter cannot express', () => {
       )
     }, 30_000)
 
+    it('ignores a format that only appears inside example data', async () => {
+      const example = snapshotOf({
+        type: 'object',
+        properties: { name: { type: 'string', examples: [{ format: 'date-time' }] } },
+      })
+
+      expect((await exportTypes(example, 'kotlin')).diagnostics).toEqual([])
+    }, 30_000)
+
     it('also fires for date and time formats, and points at the first one', async () => {
       const day = snapshotOf({
         type: 'object',

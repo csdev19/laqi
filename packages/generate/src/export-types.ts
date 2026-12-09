@@ -136,12 +136,15 @@ function firstDateTime(node: unknown, pointer: string): string | undefined {
     if (key === 'format' && typeof value === 'string' && DATE_FORMATS.has(value)) {
       return `${pointer}/format`
     }
+    // Data keywords hold instance values, not schema: a `format` in them is data.
+    if (DATA_KEYWORDS.has(key)) continue
     const found = firstDateTime(value, `${pointer}/${escapePointer(key)}`)
     if (found !== undefined) return found
   }
   return undefined
 }
 
+const DATA_KEYWORDS = new Set(['examples', 'example', 'default', 'const', 'enum'])
 const DATE_FORMATS = new Set(['date-time', 'date', 'time'])
 
 /** RFC 6901: `~` is `~0` and `/` is `~1`, in that order. */
