@@ -56,6 +56,18 @@ qualified LAN hostname instead of an IP address, that hostname may also need
 its own `NSExceptionDomains` entry. The `--share` URL is HTTPS, so it needs
 no exception at all.
 
+A physical device that reaches a host on your LAN also needs local network
+access. On iOS 14 and later, add `NSLocalNetworkUsageDescription` to
+`Info.plist`, and accept the Local Network prompt the first time the app
+connects. `NSAllowsLocalNetworking` only lifts the ATS block; it does not
+grant local network access. The simulator does not need the local network
+key.
+
+```xml
+<key>NSLocalNetworkUsageDescription</key>
+<string>REPLACE: why the app connects to your local network</string>
+```
+
 ## Android: cleartext traffic
 
 Android blocks cleartext HTTP from API 28 on. Allow it for the emulator
