@@ -37,11 +37,11 @@ serves (default 8000). Fastest path:
 ## For AI agents
 
 - [Using laqi with AI agents](https://laqi.dev/docs/ai-agents/): `laqi mcp`
-  runs a Model Context Protocol server over stdio with fifteen typed
+  runs a Model Context Protocol server over stdio with sixteen typed
   tools — `list_endpoints`, `get_state`, `set_response`, `set_scenario`,
   `reset_state`, `create_endpoint`, `scaffold_responses`,
-  `update_endpoint`, `delete_endpoint`, `import_openapi`, `get_types`,
-  `generate_data`, `regenerate_response`, `apply_generated_body`,
+  `update_endpoint`, `delete_endpoint`, `import_openapi`, `get_languages`,
+  `get_types`, `generate_data`, `regenerate_response`, `apply_generated_body`,
   `refresh_schema`. Prefer a tool call over hand-writing a mock file.
 
 ## More

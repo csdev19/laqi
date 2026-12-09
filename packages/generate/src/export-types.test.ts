@@ -1,6 +1,7 @@
 import { DIALECT_2020_12, type SchemaSnapshot } from '@laqi/schema'
 import { describe, expect, it } from 'vitest'
 import { capabilities, exportTypes } from './export-types'
+import { supportedLanguages } from './print-types'
 
 function snapshotOf(document: Record<string, unknown>, name = 'Invoice'): SchemaSnapshot {
   return {
@@ -294,4 +295,73 @@ describe('what this build can do', () => {
 
     expect(failures).toEqual([])
   }, 120_000)
+})
+
+describe('the language catalog', () => {
+  it('lists every target, sorted by display name', async () => {
+    const { languages } = await capabilities()
+
+    expect(languages).toHaveLength(27)
+    const names = languages.map((language) => language.displayName)
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+  }, 30_000)
+
+  // A quicktype upgrade must not advertise a vanished target or hide a new one.
+  it('names exactly the languages quicktype supports', async () => {
+    const { languages } = await capabilities()
+    const supported = await supportedLanguages()
+
+    expect(languages.map((language) => language.name).sort()).toEqual(
+      supported.map((language) => language.name).sort(),
+    )
+    expect(languages.map((language) => language.displayName).sort()).toEqual(
+      supported.map((language) => language.displayName).sort(),
+    )
+  }, 30_000)
+
+  it('gives the native targets their preset and full option list', async () => {
+    const { languages } = await capabilities()
+    const byName = new Map(languages.map((language) => [language.name, language]))
+
+    const swift = byName.get('swift')!
+    expect(swift.preset.typesOnly).toBe(false)
+    expect(swift.preset.swift?.sendable).toBe(true)
+    expect(swift.options.map((option) => option.name)).toEqual([
+      'accessLevel',
+      'sendable',
+      'equatable',
+    ])
+    expect(swift.options.find((option) => option.name === 'accessLevel')).toEqual({
+      name: 'accessLevel',
+      type: 'string',
+      values: ['internal', 'public'],
+      default: 'internal',
+    })
+
+    const kotlin = byName.get('kotlin')!
+    expect(kotlin.options.find((option) => option.name === 'framework')?.values).toEqual([
+      'kotlinx',
+      'jackson',
+      'klaxon',
+    ])
+    expect(kotlin.options.find((option) => option.name === 'packageName')?.default).toBe(
+      'laqi.generated',
+    )
+
+    const dart = byName.get('dart')!
+    expect(dart.options).toEqual([{ name: 'copyWith', type: 'boolean', default: false }])
+  }, 30_000)
+
+  it('gives every other target a types-only preset and no options', async () => {
+    const { languages } = await capabilities()
+    const others = languages.filter(
+      (language) => !['swift', 'kotlin', 'dart'].includes(language.name),
+    )
+
+    expect(others.length).toBe(24)
+    for (const language of others) {
+      expect(language.preset).toEqual({ typesOnly: true })
+      expect(language.options).toEqual([])
+    }
+  }, 30_000)
 })

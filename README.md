@@ -393,8 +393,9 @@ the built binary instead (`node`, with the path to `dist/index.mjs` and
 
 Tools: `list_endpoints`, `get_state`, `set_response`, `set_scenario`,
 `reset_state`, `create_endpoint`, `scaffold_responses`, `update_endpoint`,
-`delete_endpoint`, `import_openapi`, `get_types`, `generate_data`,
-`regenerate_response`, `apply_generated_body`, `refresh_schema`.
+`delete_endpoint`, `import_openapi`, `get_languages`, `get_types`,
+`generate_data`, `regenerate_response`, `apply_generated_body`,
+`refresh_schema`.
 
 `import_openapi` turns an OpenAPI 3.x document into mocks, generating example
 bodies from the schemas. It takes JSON (convert YAML first), never overwrites

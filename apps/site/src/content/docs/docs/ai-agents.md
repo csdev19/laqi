@@ -1,6 +1,6 @@
 ---
 title: Using laqi with AI agents
-description: laqi ships an MCP server with fifteen tools, so an agent can mock, flip, and inspect an API without you opening a file.
+description: laqi ships an MCP server with sixteen tools, so an agent can mock, flip, and inspect an API without you opening a file.
 ---
 
 `laqi mcp` runs a Model Context Protocol server over stdio. An agent
@@ -87,7 +87,7 @@ Then tell me which laqi MCP tools you can now see, and every file you changed
 in this project.
 ```
 
-## The fifteen tools
+## The sixteen tools
 
 | Tool                   | What it does                                                                                                                                                                                             |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -102,6 +102,7 @@ in this project.
 | `scaffold_responses`   | Add the responses an endpoint probably needs and does not have — the happy path plus the standard failures for its method and path shape. Only ever adds; existing bodies are untouched.                 |
 | `import_openapi`       | Turn an OpenAPI 3.x document into mock endpoints in one call, generating example bodies from its schemas, instead of `create_endpoint` per route.                                                        |
 | `get_types`            | Derive a data model from a live response body, in any supported language — see [Realistic data and types](/docs/data-generators/).                                                                       |
+| `get_languages`        | List every export target with its native preset and the options it accepts.                                                                                                                              |
 | `generate_data`        | Generate a realistic body from a pasted TypeScript model, or regenerate from an existing response's shape. Same seed, same output.                                                                       |
 | `regenerate_response`  | Generate a fresh body from the JSON Schema a response already carries. Returns a preview and the revision it was generated against, and writes nothing — pass both to `apply_generated_body` to keep it. |
 | `apply_generated_body` | Write a previewed body to a response, together with the evidence that reproduces it. Refused if the response changed since the preview, or if the body being replaced is one laqi did not generate.      |
