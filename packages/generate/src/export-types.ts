@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 import { KNOWN_SOURCE_KINDS } from '@laqi/schema'
 import { PrintError } from './errors'
 import { printDocumentTypeScript } from './print-document'
-import { printDocumentEffect, supportedLanguagesEffect } from './print-types'
+import { printDocumentEffect, supportedLanguagesEffect, type CodegenOptions } from './print-types'
 import { generateRuntime } from './services/runtime'
 import { Quicktype } from './services/quicktype'
 
@@ -28,6 +28,7 @@ export type Exported = {
 export const exportTypesEffect = (
   snapshot: SchemaSnapshot,
   target?: string,
+  options?: CodegenOptions,
 ): Effect.Effect<Exported, PrintError, Quicktype> =>
   Effect.gen(function* () {
     // TypeScript is not a translation: it is the language a laqi schema is
@@ -45,12 +46,13 @@ export const exportTypesEffect = (
     const printed = yield* printDocumentEffect(snapshot.document, {
       typeName: snapshot.name,
       lang: target,
+      ...options,
     })
 
     return {
       code: printed.code,
       language: printed.language,
-      diagnostics: exportDiagnostics(snapshot),
+      diagnostics: exportDiagnostics(snapshot, target),
     }
   })
 
@@ -67,17 +69,36 @@ const TYPESCRIPT = new Set(['typescript', 'ts'])
  * arity. Anyone copying the exported types has to be told the difference.
  * TypeScript never gets here: laqi prints it with real tuples.
  */
-export function exportDiagnostics(snapshot: SchemaSnapshot): Diagnostic[] {
-  const pointer = firstTuple(snapshot.document, '')
-  if (pointer === undefined) return []
+export function exportDiagnostics(snapshot: SchemaSnapshot, target?: string): Diagnostic[] {
+  const diagnostics: Diagnostic[] = []
 
-  return [
-    diagnostic(
-      'export.tuple-approximated',
-      'this target has no fixed-length tuple type, so the exported code accepts an array of any length; laqi still generates the exact arity',
-      pointer,
-    ),
-  ]
+  const tuple = firstTuple(snapshot.document, '')
+  if (tuple !== undefined) {
+    diagnostics.push(
+      diagnostic(
+        'export.tuple-approximated',
+        'this target has no fixed-length tuple type, so the exported code accepts an array of any length; laqi still generates the exact arity',
+        tuple,
+      ),
+    )
+  }
+
+  // Kotlin is the one native target whose date types need a platform floor:
+  // quicktype prints java.time, which Android only has from API 26.
+  if (target === 'kotlin') {
+    const dateTime = firstDateTime(snapshot.document, '')
+    if (dateTime !== undefined) {
+      diagnostics.push(
+        diagnostic(
+          'export.kotlin-java-time',
+          'Kotlin maps date and time fields to java.time types; Android needs minSdk 26 or core library desugaring.',
+          dateTime,
+        ),
+      )
+    }
+  }
+
+  return diagnostics
 }
 
 /** The pointer to the first tuple in the document, if it holds one. */
@@ -99,6 +120,40 @@ function firstTuple(node: unknown, pointer: string): string | undefined {
   }
   return undefined
 }
+
+/** The pointer to the first `format` of `date-time`, `date` or `time`, if the document has one. */
+function firstDateTime(node: unknown, pointer: string, named = false): string | undefined {
+  if (Array.isArray(node)) {
+    for (const [index, item] of node.entries()) {
+      const found = firstDateTime(item, `${pointer}/${index}`, named)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (typeof node !== 'object' || node === null) return undefined
+
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    // Under `properties` and friends the keys are names the author chose, so a
+    // property called `default` or `format` is a schema, not a keyword.
+    if (!named && key === 'format' && typeof value === 'string' && DATE_FORMATS.has(value)) {
+      return `${pointer}/format`
+    }
+    // Data keywords hold instance values, not schema: a `format` in them is data.
+    if (!named && DATA_KEYWORDS.has(key)) continue
+    const found = firstDateTime(
+      value,
+      `${pointer}/${escapePointer(key)}`,
+      !named && NAMED_MAPS.has(key),
+    )
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+/** Keywords whose value maps author-chosen names to schemas. */
+const NAMED_MAPS = new Set(['properties', 'patternProperties', '$defs', 'definitions'])
+const DATA_KEYWORDS = new Set(['examples', 'example', 'default', 'const', 'enum'])
+const DATE_FORMATS = new Set(['date-time', 'date', 'time'])
 
 /** RFC 6901: `~` is `~0` and `/` is `~1`, in that order. */
 function escapePointer(segment: string): string {
@@ -129,8 +184,12 @@ export const capabilitiesEffect: Effect.Effect<Capabilities, PrintError, Quickty
   },
 )
 
-export async function exportTypes(snapshot: SchemaSnapshot, target?: string): Promise<Exported> {
-  return generateRuntime().runPromise(exportTypesEffect(snapshot, target))
+export async function exportTypes(
+  snapshot: SchemaSnapshot,
+  target?: string,
+  options?: CodegenOptions,
+): Promise<Exported> {
+  return generateRuntime().runPromise(exportTypesEffect(snapshot, target, options))
 }
 
 export async function capabilities(): Promise<Capabilities> {

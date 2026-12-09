@@ -33,6 +33,72 @@ import type { Shape } from './shape'
  * type) and never routes through this JSON Schema bridge at all.
  */
 /**
+ * What a caller may ask of the native targets. Swift, Kotlin and Dart print a
+ * serializable model by default; `typesOnly` restores plain declarations.
+ * Every other target ignores all of it.
+ */
+export type CodegenOptions = {
+  typesOnly?: boolean
+  swift?: { accessLevel?: 'internal' | 'public'; sendable?: boolean; equatable?: boolean }
+  kotlin?: { framework?: 'kotlinx' | 'jackson' | 'klaxon'; packageName?: string }
+  dart?: { copyWith?: boolean }
+}
+
+export type PrintOptions = { typeName: string; lang?: string } & CodegenOptions
+
+/** Presets share the CodegenOptions namespace the MCP tool exposes. */
+export const NATIVE_PRESETS: Record<'swift' | 'kotlin' | 'dart', CodegenOptions> = {
+  swift: { swift: { accessLevel: 'internal', sendable: true, equatable: false } },
+  kotlin: { kotlin: { framework: 'kotlinx', packageName: 'laqi.generated' } },
+  dart: { dart: { copyWith: false } },
+}
+
+type RendererOptions = Record<string, string | boolean>
+
+/**
+ * The quicktype renderer options for one target. `typesOnly` and every
+ * non-native target stay on plain declarations; a native target starts from
+ * its preset and applies the caller's per-language options on top.
+ */
+function resolveRendererOptions(lang: string, options: CodegenOptions): RendererOptions {
+  if (options.typesOnly === true) return { 'just-types': true }
+
+  switch (lang) {
+    // quicktype lists `swift4` as an alias of `swift`; it must not fall through to plain types.
+    case 'swift':
+    case 'swift4': {
+      const swift = { ...NATIVE_PRESETS.swift.swift, ...options.swift }
+      return {
+        'just-types': false,
+        'coding-keys': true,
+        sendable: swift.sendable ?? true,
+        'access-level': swift.accessLevel ?? 'internal',
+        protocol: swift.equatable === true ? 'equatable' : 'none',
+      }
+    }
+    case 'kotlin': {
+      const kotlin = { ...NATIVE_PRESETS.kotlin.kotlin, ...options.kotlin }
+      return {
+        'just-types': false,
+        framework: kotlin.framework ?? 'kotlinx',
+        package: kotlin.packageName ?? 'laqi.generated',
+      }
+    }
+    case 'dart': {
+      const dart = { ...NATIVE_PRESETS.dart.dart, ...options.dart }
+      return {
+        'just-types': false,
+        'use-json-annotation': true,
+        'from-map': true,
+        'copy-with': dart.copyWith === true,
+      }
+    }
+    default:
+      return { 'just-types': true }
+  }
+}
+
+/**
  * A JSON Schema document → source code, in any language quicktype targets.
  *
  * The document form is the primitive: a response that stores a schema prints
@@ -41,7 +107,7 @@ import type { Shape } from './shape'
  */
 export const printDocumentEffect = (
   document: Record<string, unknown>,
-  options: { typeName: string; lang?: string },
+  options: PrintOptions,
 ): Effect.Effect<{ code: string; language: string }, PrintError, Quicktype> =>
   Effect.gen(function* () {
     const {
@@ -72,25 +138,37 @@ export const printDocumentEffect = (
     }
     const lang = requested
 
-    const { code } = yield* Effect.tryPromise({
-      try: async () => {
-        const input = new JSONSchemaInput(new FetchingJSONSchemaStore())
-        await input.addSource({
-          name: options.typeName,
-          schema: JSON.stringify(document),
-        })
-        const inputData = new InputData()
-        inputData.addInput(input)
+    const render = (rendererOptions: RendererOptions) =>
+      Effect.tryPromise({
+        try: async () => {
+          const input = new JSONSchemaInput(new FetchingJSONSchemaStore())
+          await input.addSource({
+            name: options.typeName,
+            schema: JSON.stringify(document),
+          })
+          const inputData = new InputData()
+          inputData.addInput(input)
 
-        const result = await quicktype({
-          inputData,
-          lang,
-          rendererOptions: { 'just-types': 'true' },
-        })
-        return { code: result.lines.join('\n') }
-      },
-      catch: (e) => new PrintError({ message: String(e) }),
-    })
+          const result = await quicktype({ inputData, lang, rendererOptions })
+          return { code: result.lines.join('\n') }
+        },
+        catch: (e) => new PrintError({ message: String(e) }),
+      })
+
+    const rendererOptions = resolveRendererOptions(lang, options)
+    const { code } = yield* render(rendererOptions)
+    // A serializable preset prints header, import and helper lines that
+    // contain the type name even for a root with nothing to declare (a Dart
+    // `part 'todos.g.dart'`, a Swift `typealias`), so the guard below reads
+    // the plain rendering, which prints exactly the declarations.
+    const plainOptions: RendererOptions = { 'just-types': true }
+    // Only Dart needs the extra render: Swift and Kotlin name the root
+    // (usage comment, `typealias`) even as plain types, so their output
+    // gives the guard the same answer and the second render would be waste.
+    const guarded =
+      lang === 'dart' && rendererOptions['just-types'] !== true
+        ? (yield* render(plainOptions)).code
+        : code
 
     // quicktype declares object types and nothing else. Hand it a root that
     // is not one — an empty array, an array of bare values, a lone value —
@@ -98,7 +176,7 @@ export const printDocumentEffect = (
     // and none of them errors. A `[]` body is exactly that root, so without
     // this check the panel's Copy types put an empty string on the clipboard
     // with a 200.
-    if (!declares(code, options.typeName)) {
+    if (!declares(guarded, options.typeName)) {
       return yield* Effect.fail(
         new PrintError({
           message:
@@ -128,7 +206,7 @@ function declares(code: string, typeName: string): boolean {
 /** A Shape prints as the document it maps to. */
 export const printTypesEffect = (
   shape: Shape,
-  options: { typeName: string; lang?: string },
+  options: PrintOptions,
 ): Effect.Effect<{ code: string; language: string }, PrintError, Quicktype> =>
   printDocumentEffect(shapeToJsonSchema(shape), options)
 
@@ -139,7 +217,7 @@ export const printTypesEffect = (
  */
 export async function printTypes(
   shape: Shape,
-  options: { typeName: string; lang?: string },
+  options: PrintOptions,
 ): Promise<{ code: string; language: string }> {
   return generateRuntime().runPromise(printTypesEffect(shape, options))
 }
@@ -147,7 +225,7 @@ export async function printTypes(
 /** Promise facade for the document form. */
 export async function printDocument(
   document: Record<string, unknown>,
-  options: { typeName: string; lang?: string },
+  options: PrintOptions,
 ): Promise<{ code: string; language: string }> {
   return generateRuntime().runPromise(printDocumentEffect(document, options))
 }

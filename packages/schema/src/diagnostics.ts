@@ -138,6 +138,12 @@ export const DIAGNOSTIC_CODES = {
     acknowledgeable: true,
     raisedWhen: 'an exporter rendered a tuple as a union-typed array',
   },
+  'export.kotlin-java-time': {
+    kind: 'information',
+    severity: 'warning',
+    acknowledgeable: false,
+    raisedWhen: 'a Kotlin export maps a date or time field to java.time',
+  },
 } as const satisfies Record<string, DiagnosticEntry>
 
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_CODES
