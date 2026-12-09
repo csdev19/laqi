@@ -33,6 +33,9 @@ serves (default 8000). Fastest path:
   get emails, `createdAt` gets dates); derive types from a live response
   in twenty-seven languages, including TypeScript, Python, Go, Rust,
   Swift, Kotlin, and Zod/Effect Schema validators.
+- [Mobile and desktop clients](https://laqi.dev/docs/native-clients/): the
+  address each simulator, emulator or phone reaches, and the iOS and Android
+  exceptions it needs.
 
 ## For AI agents
 
