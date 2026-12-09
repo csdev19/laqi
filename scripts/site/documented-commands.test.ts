@@ -33,9 +33,11 @@ const KNOWN_INIT_FLAGS = new Set<string>(INIT_FLAGS)
 /**
  * `laqi` in a command position only: the start of a line, or after a shell
  * prompt or a runner. Anywhere else it is a path (`laqi/`), a filename
- * (`laqi.json`), a package spec (`laqi@2`) or prose.
+ * (`laqi.json`), a package spec (`laqi@2`) or prose. The arguments stop at a
+ * backtick: inside a fenced prompt, `` `npx laqi` runs that package`` closes
+ * the inline code, and what follows it is prose, not arguments.
  */
-const INVOCATION = /(?:^|\$\s+|(?:npx|bunx|npm exec)\s+)laqi(?![\w./@-])(.*)$/gm
+const INVOCATION = /(?:^|\$\s+|(?:npx|bunx|npm exec)\s+)laqi(?![\w./@-])([^`\n]*)/gm
 
 const FENCED = /```[^\n]*\n([\s\S]*?)```/g
 const BACKTICKED = /`([^`]+)`/g
