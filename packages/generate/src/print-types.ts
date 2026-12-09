@@ -162,8 +162,13 @@ export const printDocumentEffect = (
     // `part 'todos.g.dart'`, a Swift `typealias`), so the guard below reads
     // the plain rendering, which prints exactly the declarations.
     const plainOptions: RendererOptions = { 'just-types': true }
+    // Only Dart needs the extra render: Swift and Kotlin name the root
+    // (usage comment, `typealias`) even as plain types, so their output
+    // gives the guard the same answer and the second render would be waste.
     const guarded =
-      rendererOptions['just-types'] === true ? code : (yield* render(plainOptions)).code
+      lang === 'dart' && rendererOptions['just-types'] !== true
+        ? (yield* render(plainOptions)).code
+        : code
 
     // quicktype declares object types and nothing else. Hand it a root that
     // is not one — an empty array, an array of bare values, a lone value —

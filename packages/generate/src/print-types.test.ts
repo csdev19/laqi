@@ -81,7 +81,7 @@ describe('printTypes', () => {
       ).rejects.toThrow(/printed no declaration for Todos/)
     }, 30_000)
 
-    // Swift and Kotlin print a `typealias` for this root even as plain types,
+    // Swift and Kotlin name this root (a usage comment, a `typealias`) even as plain types,
     // so only Dart's serializable preset (a `part 'todos.g.dart'` line) newly
     // slipped past the guard.
     it('fails for the Dart serializable preset, whose part line contains the name', async () => {
@@ -89,6 +89,17 @@ describe('printTypes', () => {
         /printed no declaration for Todos/,
       )
     }, 30_000)
+
+    it.each(['swift', 'kotlin'])(
+      'keeps %s, which names this root even as plain types, accepted',
+      async (lang) => {
+        const plain = await printTypes(emptyBody, { typeName: 'Todos', lang, typesOnly: true })
+        const preset = await printTypes(emptyBody, { typeName: 'Todos', lang })
+        expect(plain.code).toContain('Todos')
+        expect(preset.code).toContain('Todos')
+      },
+      30_000,
+    )
 
     it('still prints an array of objects at the root', async () => {
       const shape: Shape = {
