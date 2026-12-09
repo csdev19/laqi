@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/csdev19/laqi/compare/site-v0.3.0...site-v0.4.0) (2026-12-09)
+
+
+### Features
+
+* **mcp:** add get_languages and split get_types metadata from code ([#106](https://github.com/csdev19/laqi/issues/106)) ([553140b](https://github.com/csdev19/laqi/commit/553140b58c591944600f4de82f3c1c4089a80329))
+
+
+### Bug Fixes
+
+* first-run papercuts (CORS preflight, empty folder, init routes in docs) ([#100](https://github.com/csdev19/laqi/issues/100)) ([8d9c156](https://github.com/csdev19/laqi/commit/8d9c1565577184a11929eaac3ef33c0558cff6a7))
+* report the real version over MCP, and keep OpenAPI integer formats in range ([#78](https://github.com/csdev19/laqi/issues/78)) ([dbce30c](https://github.com/csdev19/laqi/commit/dbce30cbb3684d3f5988b689fefb330ae4551785))
+
 ## [0.3.0](https://github.com/csdev19/laqi/compare/site-v0.2.0...site-v0.3.0) (2026-10-07)
 
 
