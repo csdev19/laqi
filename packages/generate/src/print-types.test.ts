@@ -145,6 +145,11 @@ describe('native presets', () => {
     expect(code).toContain('init(data: Data)')
   }, 30_000)
 
+  it('treats the swift4 alias exactly like swift', async () => {
+    const { code } = await printTypes(user, { typeName: 'User', lang: 'swift4' })
+    expect(code).toContain('struct User: Codable')
+  }, 30_000)
+
   it('prints Kotlin with the laqi package, @Serializable and @SerialName enum entries', async () => {
     const { code } = await printTypes(roles, { typeName: 'User', lang: 'kotlin' })
     expect(code).toContain('package laqi.generated')

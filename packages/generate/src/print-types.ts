@@ -64,7 +64,9 @@ function resolveRendererOptions(lang: string, options: CodegenOptions): Renderer
   if (options.typesOnly === true) return { 'just-types': true }
 
   switch (lang) {
-    case 'swift': {
+    // quicktype lists `swift4` as an alias of `swift`; it must not fall through to plain types.
+    case 'swift':
+    case 'swift4': {
       const swift = { ...NATIVE_PRESETS.swift.swift, ...options.swift }
       return {
         'just-types': false,
