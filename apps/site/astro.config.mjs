@@ -59,7 +59,7 @@ export default defineConfig({
         },
         {
           label: 'AI agents',
-          items: [{ slug: 'docs/ai-agents' }],
+          items: [{ slug: 'docs/ai-agents' }, { slug: 'docs/native-clients' }],
         },
       ],
     }),

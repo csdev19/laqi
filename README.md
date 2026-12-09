@@ -350,9 +350,17 @@ tell you to.
      }
    }
 
-   Then run `npx laqi init`. It creates a starter `laqi/` folder with an
+   If this project is a mobile or desktop app, ask which platform and device or
+   simulator it targets before you start the server. For a physical device on
+   the same Wi-Fi, the address table at https://laqi.dev/docs/native-clients/
+   says to start laqi with `laqi --host 0.0.0.0` in place of `npx laqi`. My
+   answer naming that device counts as my asking for that `--host`. Use the
+   table's address instead of 127.0.0.1 in the app's base URL. `--share` still
+   needs my explicit request.
+
+   Next, run `npx laqi init`. It creates a starter `laqi/` folder with an
    example mock API. Start the mock server with `npx laqi` in the background,
-   so it keeps running. It listens on
+   so it keeps running. By default it listens on
    http://127.0.0.1:8000, and its control panel is at
    http://127.0.0.1:8000/__laqi. Do not pass `--share` or a non-loopback
    `--host` unless I ask. `--share` opens a public URL to the mocks through

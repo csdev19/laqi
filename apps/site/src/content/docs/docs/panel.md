@@ -175,3 +175,5 @@ without `Authorization: Bearer <token>` gets rejected unless you pass
 
 The panel is served only when laqi is listening on loopback — with
 `--host 0.0.0.0` neither the panel nor the API is mounted.
+
+Reaching the mocks from a phone, simulator or desktop app is covered in [Mobile and desktop clients](/docs/native-clients/).
