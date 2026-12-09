@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.0](https://github.com/csdev19/laqi/compare/v2.2.0...v2.3.0) (2026-12-09)
+
+
+### Features
+
+* **generate:** emit serializable Swift, Kotlin and Dart models by default ([#105](https://github.com/csdev19/laqi/issues/105)) ([3d6b0fa](https://github.com/csdev19/laqi/commit/3d6b0fab417b42753b4c6f7cf03468325a068a80))
+* **mcp:** add get_languages and split get_types metadata from code ([#106](https://github.com/csdev19/laqi/issues/106)) ([553140b](https://github.com/csdev19/laqi/commit/553140b58c591944600f4de82f3c1c4089a80329))
+
 ## [2.2.0](https://github.com/csdev19/laqi/compare/v2.1.0...v2.2.0) (2026-12-05)
 
 
