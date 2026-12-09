@@ -364,4 +364,15 @@ describe('the language catalog', () => {
       expect(language.options).toEqual([])
     }
   }, 30_000)
+
+  it('hands out copies, so mutating a result cannot change the defaults', async () => {
+    const first = await capabilities()
+    first.languages.find((language) => language.name === 'swift')!.preset.swift!.sendable = false
+
+    const second = await capabilities()
+    expect(
+      second.languages.find((language) => language.name === 'swift')!.preset.swift?.sendable,
+    ).toBe(true)
+    expect((await exportTypes(OBJECT, 'swift')).code).toContain('Sendable')
+  }, 30_000)
 })

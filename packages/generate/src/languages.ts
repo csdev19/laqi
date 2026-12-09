@@ -22,7 +22,7 @@ type OptionEntry = Pick<LanguageCapability, 'preset' | 'options'>
  */
 const OPTION_CATALOG: Record<string, OptionEntry> = {
   swift: {
-    preset: { typesOnly: false, ...NATIVE_PRESETS.swift },
+    preset: { typesOnly: false, ...structuredClone(NATIVE_PRESETS.swift) },
     options: [
       {
         name: 'accessLevel',
@@ -39,7 +39,7 @@ const OPTION_CATALOG: Record<string, OptionEntry> = {
     ],
   },
   kotlin: {
-    preset: { typesOnly: false, ...NATIVE_PRESETS.kotlin },
+    preset: { typesOnly: false, ...structuredClone(NATIVE_PRESETS.kotlin) },
     options: [
       {
         name: 'framework',
@@ -55,7 +55,7 @@ const OPTION_CATALOG: Record<string, OptionEntry> = {
     ],
   },
   dart: {
-    preset: { typesOnly: false, ...NATIVE_PRESETS.dart },
+    preset: { typesOnly: false, ...structuredClone(NATIVE_PRESETS.dart) },
     options: [
       { name: 'copyWith', type: 'boolean', default: NATIVE_PRESETS.dart.dart?.copyWith ?? false },
     ],
@@ -74,7 +74,7 @@ export function catalog(languages: { name: string; displayName: string }[]): Lan
       return {
         name,
         displayName,
-        preset: entry ? { ...entry.preset } : { typesOnly: true },
+        preset: entry ? structuredClone(entry.preset) : { typesOnly: true },
         options: entry ? entry.options.map((option) => ({ ...option })) : [],
       }
     })
