@@ -126,7 +126,7 @@ flowchart LR
 
 | ID  | Issue doc                                                                                      | Priority | Wave   | Risk      | Depends on | Workers        | Outcome                                                                                       | Status  |
 | --- | ---------------------------------------------------------------------------------------------- | -------- | ------ | --------- | ---------- | -------------- | --------------------------------------------------------------------------------------------- | ------- |
-| 01  | [01 — Native codegen presets for Swift, Kotlin and Dart](./01-native-codegen-presets.md)       | P0       | Wave 1 | 🟡 Medium | None       | Sonnet + Haiku | Native targets emit serializable models by default, with `typesOnly` as the escape hatch      | In progress (`feat/native-codegen-presets`) |
+| 01  | [01 — Native codegen presets for Swift, Kotlin and Dart](./01-native-codegen-presets.md)       | P0       | Wave 1 | 🟡 Medium | None       | Sonnet + Haiku | Native targets emit serializable models by default, with `typesOnly` as the escape hatch      | Done (https://github.com/csdev19/laqi/pull/105) |
 | 02  | [02 — Discoverable language catalog and native options over MCP](./02-mcp-language-catalog.md) | P0       | Wave 2 | 🟡 Medium | 01         | Sonnet + Haiku | `get_languages` lists 27 targets and options; `get_types` returns valid code in its own block | Pending |
 | 03  | [03 — Native client setup guide and AI setup prompt](./03-native-client-setup.md)              | P1       | Wave 3 | 🟢 Low    | 01, 02     | Sonnet + Haiku | One page maps iOS, Android and desktop to a reachable address with transport exceptions       | Pending |
 
