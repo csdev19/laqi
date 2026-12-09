@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { supportedLanguages } from '@laqi/generate'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const CLI = join(import.meta.dirname, '..', '..', '..', 'apps', 'cli', 'src', 'index.ts')
@@ -31,6 +32,7 @@ async function call(name: string, args: Record<string, unknown> = {}) {
   const content = result.content as { type: string; text: string }[]
   return {
     isError: result.isError === true,
+    blocks: content.map((c) => c.text),
     text: content.map((c) => c.text).join('\n'),
     json: () => JSON.parse(content[0]!.text) as unknown,
   }
@@ -81,6 +83,7 @@ describe('laqi mcp over stdio', () => {
       'create_endpoint',
       'delete_endpoint',
       'generate_data',
+      'get_languages',
       'get_state',
       'get_types',
       'import_openapi',
@@ -265,6 +268,122 @@ describe('laqi mcp over stdio', () => {
     const result = await call('get_types', { endpointId: 'GET /users' })
     expect(result.isError).toBe(false)
     expect(result.text).toContain('interface')
+  }, 30_000)
+
+  it('get_types returns the origin and notes first and the code in its own second block', async () => {
+    const result = await call('get_types', { endpointId: 'GET /users' })
+    expect(result.isError).toBe(false)
+    expect(result.blocks).toHaveLength(2)
+    expect(result.blocks[0]).toContain('derived from the response body')
+    expect(result.blocks[0]).not.toContain('interface')
+    expect(result.blocks[1]).toContain('interface')
+    expect(result.blocks[1]).not.toContain('derived from the response body')
+  }, 30_000)
+
+  it('get_types serializes Swift by default and drops Codable with typesOnly', async () => {
+    const serializable = await call('get_types', { endpointId: 'GET /users', lang: 'swift' })
+    expect(serializable.blocks[1]).toContain('Codable')
+
+    const plain = await call('get_types', {
+      endpointId: 'GET /users',
+      lang: 'swift',
+      typesOnly: true,
+    })
+    expect(plain.isError).toBe(false)
+    expect(plain.blocks[1]).not.toContain('Codable')
+  }, 30_000)
+
+  it('get_types forwards the native options', async () => {
+    const result = await call('get_types', {
+      endpointId: 'GET /users',
+      lang: 'kotlin',
+      options: { kotlin: { framework: 'jackson', packageName: 'com.example.api' } },
+    })
+    expect(result.isError).toBe(false)
+    expect(result.blocks[1]).toContain('package com.example.api')
+    expect(result.blocks[1]).toContain('jackson')
+  }, 30_000)
+
+  it('get_types rejects an option outside the allowlist', async () => {
+    const result = await call('get_types', {
+      endpointId: 'GET /users',
+      lang: 'swift',
+      options: { swift: { bogus: true } },
+    })
+    expect(result.isError).toBe(true)
+  }, 30_000)
+
+  it('get_types returns parseable JSON in block two for the schema target', async () => {
+    // An object root: the schema target names object types only, so the
+    // seeded array body would be refused by the empty-root guard.
+    writeMocks({
+      'GET /me': {
+        default: 'ok',
+        responses: { ok: { status: 200, body: { id: 1, name: 'Ada' } } },
+      },
+    })
+    await restartClient()
+    const inferred = await call('get_types', { endpointId: 'GET /me', lang: 'schema' })
+    expect(inferred.blocks).toHaveLength(2)
+    expect(() => JSON.parse(inferred.blocks[1]!)).not.toThrow()
+
+    writeMocks({
+      'GET /me': {
+        default: 'ok',
+        responses: {
+          ok: {
+            status: 200,
+            body: { id: 1 },
+            schema: {
+              name: 'User',
+              source: { kind: 'typescript-paste' },
+              diagnostics: [],
+              document: {
+                $schema: 'https://json-schema.org/draft/2020-12/schema',
+                type: 'object',
+                properties: { id: { type: 'integer' } },
+                required: ['id'],
+                additionalProperties: false,
+              },
+            },
+          },
+        },
+      },
+    })
+    await restartClient()
+    const stored = await call('get_types', { endpointId: 'GET /me', lang: 'schema' })
+    expect(stored.blocks[0]).toContain('exported from the User schema')
+    expect(() => JSON.parse(stored.blocks[1]!)).not.toThrow()
+  }, 30_000)
+
+  it('get_types keeps an error as a single block', async () => {
+    const result = await call('get_types', { endpointId: 'GET /users', lang: 'not-a-real-lang' })
+    expect(result.isError).toBe(true)
+    expect(result.blocks).toHaveLength(1)
+  }, 30_000)
+
+  it('get_types points at get_languages and says the code is the second block', async () => {
+    const { tools } = await client.listTools()
+    const description = tools.find((t) => t.name === 'get_types')?.description ?? ''
+    expect(description).toContain('get_languages')
+    expect(description).toMatch(/second (content )?block/i)
+  })
+
+  it('get_languages is read-only, takes no input and lists every target in one JSON block', async () => {
+    const { tools } = await client.listTools()
+    const tool = tools.find((t) => t.name === 'get_languages')
+    expect(tool?.annotations?.readOnlyHint).toBe(true)
+    expect(tool?.inputSchema.properties ?? {}).toEqual({})
+
+    const result = await call('get_languages')
+    expect(result.isError).toBe(false)
+    expect(result.blocks).toHaveLength(1)
+    const { languages } = result.json() as {
+      languages: { name: string; displayName: string; options: { name: string }[] }[]
+    }
+    expect(languages).toHaveLength((await supportedLanguages()).length)
+    const kotlin = languages.find((language) => language.name === 'kotlin')
+    expect(kotlin?.options.map((option) => option.name)).toEqual(['framework', 'packageName'])
   }, 30_000)
 
   it('generate_data returns a preview and never writes anything', async () => {

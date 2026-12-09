@@ -120,6 +120,26 @@ export function createMcpServer(options: {
   )
 
   server.registerTool(
+    'get_languages',
+    {
+      title: 'List export languages',
+      description:
+        'Every language get_types can export, with its display name, the preset it prints by default, and the options it accepts. Call this before get_types when you need a native model (swift, kotlin, dart) or are unsure of a language name.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const { capabilities } = await import('@laqi/generate')
+      try {
+        const { languages } = await capabilities()
+        return text({ languages })
+      } catch (error) {
+        return { isError: true, content: [{ type: 'text' as const, text: errorMessage(error) }] }
+      }
+    },
+  )
+
+  server.registerTool(
     'set_response',
     {
       title: 'Set the live response',
@@ -318,15 +338,43 @@ export function createMcpServer(options: {
     {
       title: 'Get the types of an endpoint',
       description:
-        'Export a data model for one response of an endpoint, in any supported language (default "typescript"; try "typescript-zod", "swift", "kotlin", "python", …). Exported from the stored JSON Schema when the response has one, and inferred from the live body otherwise. The first line of the output says which.',
+        'Export a data model for one response of an endpoint, in any supported language (default "typescript"; call get_languages for every language and the options each accepts). Swift, Kotlin and Dart print serializable models unless typesOnly is true. Exported from the stored JSON Schema when the response has one, and inferred from the live body otherwise. Returns two content blocks: the first says which source was used and carries any notes, and the code is the second block, verbatim.',
       inputSchema: {
         endpointId: z.string().describe('Endpoint id, e.g. "GET /users/:id"'),
         response: z.string().optional().describe('Response name; defaults to the endpoint default'),
         lang: z.string().optional().describe('Target language name'),
+        typesOnly: z
+          .boolean()
+          .optional()
+          .describe(
+            'Emit declarations only. Default false for swift, kotlin and dart; ignored elsewhere.',
+          ),
+        options: z
+          .strictObject({
+            swift: z
+              .strictObject({
+                accessLevel: z.enum(['internal', 'public']).optional(),
+                sendable: z.boolean().optional(),
+                equatable: z.boolean().optional(),
+              })
+              .optional(),
+            kotlin: z
+              .strictObject({
+                framework: z.enum(['kotlinx', 'jackson', 'klaxon']).optional(),
+                packageName: z
+                  .string()
+                  .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/)
+                  .optional(),
+              })
+              .optional(),
+            dart: z.strictObject({ copyWith: z.boolean().optional() }).optional(),
+          })
+          .optional()
+          .describe('Per-language options; get_languages lists them with their defaults.'),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ endpointId, response, lang }) => {
+    async ({ endpointId, response, lang, typesOnly, options: nativeOptions }) => {
       const found = project.getResponse(endpointId, response)
       if (!found.ok)
         return { isError: true, content: [{ type: 'text' as const, text: found.error }] }
@@ -337,26 +385,32 @@ export function createMcpServer(options: {
         // one sample. An agent gets the better source when there is one, and
         // is told which it got — it cannot see the file to judge for itself.
         const snapshot = found.value.schema
+        const codegen = { typesOnly, ...nativeOptions }
         const printed = snapshot
-          ? await exportTypes(snapshot, lang)
+          ? await exportTypes(snapshot, lang, codegen)
           : {
               ...(await printTypes(inferShape(found.value.body ?? null), {
                 typeName: typeNameFor(endpointId),
                 lang,
+                ...codegen,
               })),
               diagnostics: [],
             }
         const origin = snapshot
           ? `// exported from the ${snapshot.name} schema this response carries`
           : '// derived from the response body — this response carries no schema'
-        // What this target could not express goes in the code, as comments:
-        // an agent that copies the output without them copies a type laqi
-        // already knows is looser than the schema.
+        // What this target could not express travels beside the code, not in
+        // it: comments would break targets such as `schema` that must parse,
+        // while an agent that skips block one would copy a type laqi already
+        // knows is looser than the schema.
         const notes = [...(snapshot?.diagnostics ?? []), ...printed.diagnostics].map(
-          (item) => `// ${item.kind === 'loss' ? 'approximated' : 'note'}: ${item.message}`,
+          (item) => `${item.kind === 'loss' ? 'approximated' : 'note'}: ${item.message}`,
         )
         return {
-          content: [{ type: 'text' as const, text: [origin, ...notes, printed.code].join('\n') }],
+          content: [
+            { type: 'text' as const, text: [origin, ...notes].join('\n') },
+            { type: 'text' as const, text: printed.code },
+          ],
         }
       } catch (error) {
         return { isError: true, content: [{ type: 'text' as const, text: errorMessage(error) }] }

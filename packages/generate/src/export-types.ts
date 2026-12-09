@@ -3,6 +3,7 @@ import { Effect } from 'effect'
 import { KNOWN_SOURCE_KINDS } from '@laqi/schema'
 import { PrintError } from './errors'
 import { printDocumentTypeScript } from './print-document'
+import { catalog, type LanguageCapability } from './languages'
 import { printDocumentEffect, supportedLanguagesEffect, type CodegenOptions } from './print-types'
 import { generateRuntime } from './services/runtime'
 import { Quicktype } from './services/quicktype'
@@ -165,6 +166,8 @@ export type Capabilities = {
   inputs: string[]
   /** Code targets `exportTypes` serves. */
   exports: { targets: string[] }
+  /** Every target with its native preset and options, sorted by display name. */
+  languages: LanguageCapability[]
 }
 
 /**
@@ -180,6 +183,7 @@ export const capabilitiesEffect: Effect.Effect<Capabilities, PrintError, Quickty
     return {
       inputs: [...KNOWN_SOURCE_KINDS],
       exports: { targets: languages.map((language) => language.name) },
+      languages: catalog(languages),
     }
   },
 )
