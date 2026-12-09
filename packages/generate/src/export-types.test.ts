@@ -77,6 +77,83 @@ describe('exporting a stored schema', () => {
   })
 })
 
+describe('native targets', () => {
+  const USER = snapshotOf(
+    {
+      type: 'object',
+      properties: { id: { type: 'integer' }, role: { enum: ['admin', 'member'] } },
+      required: ['id', 'role'],
+    },
+    'User',
+  )
+
+  it('exports Swift as a Codable, Sendable struct by default', async () => {
+    const exported = await exportTypes(USER, 'swift')
+
+    expect(exported.code).toContain('struct User: Codable')
+    expect(exported.code).toContain('Sendable')
+    expect(exported.code).toContain('enum CodingKeys')
+    expect(exported.code).toContain('init(')
+  }, 30_000)
+
+  it('exports Kotlin with the laqi package and kotlinx serialization by default', async () => {
+    const exported = await exportTypes(USER, 'kotlin')
+
+    expect(exported.code).toContain('package laqi.generated')
+    expect(exported.code).toContain('@Serializable')
+    expect(exported.code).toContain('@SerialName("admin") Admin("admin")')
+  }, 30_000)
+
+  it('exports Dart with json_serializable by default', async () => {
+    const exported = await exportTypes(USER, 'dart')
+
+    expect(exported.code).toContain('@JsonSerializable()')
+    expect(exported.code).toContain('factory User.fromJson')
+    expect(exported.code).toContain("part 'user.g.dart'")
+  }, 30_000)
+
+  it('forwards the Kotlin options to the printer', async () => {
+    const exported = await exportTypes(USER, 'kotlin', {
+      kotlin: { framework: 'jackson', packageName: 'com.acme.api' },
+    })
+
+    expect(exported.code).toContain('package com.acme.api')
+    expect(exported.code).not.toContain('@Serializable')
+  }, 30_000)
+
+  it('forwards the Swift and Dart options to the printer', async () => {
+    const swift = await exportTypes(USER, 'swift', {
+      swift: { accessLevel: 'public', sendable: false, equatable: true },
+    })
+    expect(swift.code).toContain('public struct User: Codable, Equatable')
+    expect(swift.code).not.toContain('Sendable')
+
+    const dart = await exportTypes(USER, 'dart', { dart: { copyWith: true } })
+    expect(dart.code).toContain('User copyWith(')
+  }, 30_000)
+
+  it('restores plain Swift types with typesOnly', async () => {
+    const exported = await exportTypes(USER, 'swift', { typesOnly: true })
+
+    expect(exported.code).toContain('struct User')
+    expect(exported.code).not.toContain('Codable')
+    expect(exported.code).not.toContain('CodingKeys')
+    expect(exported.code).not.toContain('init(data:')
+  }, 30_000)
+
+  it('prints TypeScript byte-identically when options are passed', async () => {
+    const plain = await exportTypes(OBJECT)
+    const withOptions = await exportTypes(OBJECT, 'typescript', {
+      typesOnly: true,
+      swift: { accessLevel: 'public' },
+      kotlin: { packageName: 'com.acme.api' },
+      dart: { copyWith: true },
+    })
+
+    expect(withOptions).toEqual(plain)
+  }, 30_000)
+})
+
 describe('what the exporter cannot express', () => {
   // The exported type accepts three numbers; the schema does not, and
   // generation does not. Anyone copying the types has to be told.
@@ -93,6 +170,68 @@ describe('what the exporter cannot express', () => {
       expect(exported.diagnostics.map((item) => item.code)).toEqual(['export.tuple-approximated'])
     }
   }, 60_000)
+
+  describe('date and time fields in Kotlin', () => {
+    const STAMPED = snapshotOf(
+      {
+        type: 'object',
+        properties: { id: { type: 'string' }, createdAt: { type: 'string', format: 'date-time' } },
+        required: ['id', 'createdAt'],
+      },
+      'Event',
+    )
+
+    it('warns once that Kotlin maps them to java.time, pointing at the format', async () => {
+      const exported = await exportTypes(STAMPED, 'kotlin')
+
+      expect(exported.diagnostics.map((item) => item.code)).toEqual(['export.kotlin-java-time'])
+      expect(exported.diagnostics[0]?.pointer).toBe('/properties/createdAt/format')
+      expect(exported.diagnostics[0]?.severity).toBe('warning')
+      expect(exported.diagnostics[0]?.kind).toBe('information')
+      expect(exported.diagnostics[0]?.message).toBe(
+        'Kotlin maps date and time fields to java.time types; Android needs minSdk 26 or core library desugaring.',
+      )
+    }, 30_000)
+
+    it('also fires for date and time formats, and points at the first one', async () => {
+      const day = snapshotOf({
+        type: 'object',
+        properties: { name: { type: 'string' }, day: { type: 'string', format: 'date' } },
+      })
+      const clock = snapshotOf({
+        type: 'object',
+        properties: { at: { type: 'string', format: 'time' } },
+      })
+
+      expect((await exportTypes(day, 'kotlin')).diagnostics[0]?.pointer).toBe(
+        '/properties/day/format',
+      )
+      expect((await exportTypes(clock, 'kotlin')).diagnostics[0]?.pointer).toBe(
+        '/properties/at/format',
+      )
+    }, 30_000)
+
+    it('stays silent for a schema with no date format', async () => {
+      const exported = await exportTypes(OBJECT, 'kotlin')
+      expect(exported.diagnostics).toEqual([])
+
+      const email = snapshotOf({
+        type: 'object',
+        properties: { mail: { type: 'string', format: 'email' } },
+      })
+      expect((await exportTypes(email, 'kotlin')).diagnostics).toEqual([])
+    }, 30_000)
+
+    it('stays silent for the other native targets, which have their own date types', async () => {
+      for (const target of ['swift', 'dart']) {
+        const exported = await exportTypes(STAMPED, target)
+        expect(
+          exported.diagnostics.map((item) => item.code),
+          target,
+        ).not.toContain('export.kotlin-java-time')
+      }
+    }, 30_000)
+  })
 
   // TypeScript is printed by laqi, with real tuples: nothing was lost.
   it('has nothing to report for TypeScript, which laqi prints itself', async () => {
