@@ -136,25 +136,32 @@ export const printDocumentEffect = (
     }
     const lang = requested
 
-    const { code } = yield* Effect.tryPromise({
-      try: async () => {
-        const input = new JSONSchemaInput(new FetchingJSONSchemaStore())
-        await input.addSource({
-          name: options.typeName,
-          schema: JSON.stringify(document),
-        })
-        const inputData = new InputData()
-        inputData.addInput(input)
+    const render = (rendererOptions: RendererOptions) =>
+      Effect.tryPromise({
+        try: async () => {
+          const input = new JSONSchemaInput(new FetchingJSONSchemaStore())
+          await input.addSource({
+            name: options.typeName,
+            schema: JSON.stringify(document),
+          })
+          const inputData = new InputData()
+          inputData.addInput(input)
 
-        const result = await quicktype({
-          inputData,
-          lang,
-          rendererOptions: resolveRendererOptions(lang, options),
-        })
-        return { code: result.lines.join('\n') }
-      },
-      catch: (e) => new PrintError({ message: String(e) }),
-    })
+          const result = await quicktype({ inputData, lang, rendererOptions })
+          return { code: result.lines.join('\n') }
+        },
+        catch: (e) => new PrintError({ message: String(e) }),
+      })
+
+    const rendererOptions = resolveRendererOptions(lang, options)
+    const { code } = yield* render(rendererOptions)
+    // A serializable preset prints header, import and helper lines that
+    // contain the type name even for a root with nothing to declare (a Dart
+    // `part 'todos.g.dart'`, a Swift `typealias`), so the guard below reads
+    // the plain rendering, which prints exactly the declarations.
+    const plainOptions: RendererOptions = { 'just-types': true }
+    const guarded =
+      rendererOptions['just-types'] === true ? code : (yield* render(plainOptions)).code
 
     // quicktype declares object types and nothing else. Hand it a root that
     // is not one — an empty array, an array of bare values, a lone value —
@@ -162,7 +169,7 @@ export const printDocumentEffect = (
     // and none of them errors. A `[]` body is exactly that root, so without
     // this check the panel's Copy types put an empty string on the clipboard
     // with a 200.
-    if (!declares(code, options.typeName)) {
+    if (!declares(guarded, options.typeName)) {
       return yield* Effect.fail(
         new PrintError({
           message:
